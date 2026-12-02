@@ -24,6 +24,7 @@ enum Chess_status{
 enum class PlayerType{
     Human,
     AI_random,
+    AI_basic,
     AI_search,
     AI_NN,
     AI_MCTS

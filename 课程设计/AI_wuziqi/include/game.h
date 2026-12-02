@@ -1,8 +1,7 @@
 #pragma once
 #include "common.h"
 #include "player.h"
-#include "ai_search.h"
-#include "ai_nn.h"
+#include "ai.h"
 
 enum class Player_mode{
     AI_eazy,
@@ -14,8 +13,9 @@ enum class Player_mode{
 
 
 inline PlayerConfig _player(BOARD_SIZE,BOARD_SIZE,-1,"Player");
-inline AI_searchConfig _AI_eazy(BOARD_SIZE,BOARD_SIZE,-1,"AI",4,2,10,8,0);
-inline AI_searchConfig _AI_hard(BOARD_SIZE,BOARD_SIZE,-1,"AI",5,2,10,8,6);
+// AI_searchConfig(row, col, color, name, pace, vcfDepth, vctDepth, depth, K)
+inline AI_searchConfig _AI_eazy(BOARD_SIZE,BOARD_SIZE,-1,"AI",2,8,0,4,10);
+inline AI_searchConfig _AI_hard(BOARD_SIZE,BOARD_SIZE,-1,"AI",2,8,6,5,10);
 inline AI_NNConfig _AI_nn(BOARD_SIZE,BOARD_SIZE,-1,"AI","model.txt");
 
 class GameState{
