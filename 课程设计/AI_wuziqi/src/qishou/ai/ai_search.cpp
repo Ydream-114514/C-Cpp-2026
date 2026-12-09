@@ -1,4 +1,8 @@
+#include "common.h"
 #include "ai_search.h"
+#include "player_factory.h"
+
+static PlayerRegistrar<AI_search,AI_searchConfig> reg_ai_search;
 
 static const int dirs[4][2]={{0,1},{1,0},{1,1},{1,-1}};
 

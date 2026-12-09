@@ -21,15 +21,6 @@ enum Chess_status{
     White=2
 };
 
-enum class PlayerType{
-    Human,
-    AI_random,
-    AI_basic,
-    AI_search,
-    AI_NN,
-    AI_MCTS
-};
-
 enum ActionType{
     ACT_MOVE,
     ACT_RESIGN,

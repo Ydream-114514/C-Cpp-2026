@@ -1,7 +1,7 @@
 #include "ai_nn.h"
 #include "player_factory.h"
 
-static PlayerRegistrar<AI_NN,AI_NNConfig> reg_ai_search(PlayerType::AI_NN);
+static PlayerRegistrar<AI_NN,AI_NNConfig> reg_ai_search;
 
 Action AI_NN::computeMove(Board mp)const{
     neural_matrix input=new_matrix(1,row*col+1);

@@ -1,86 +1,103 @@
 #include "game.h"
-#include "ui.h"
-#include "player_factory.h"
 
-shared_ptr<Qishou> new_qishou(Player_mode x,int color){
-    switch(x){
-        case Player_mode::Player:
-            _player.color=color;
-            return createPlayer(PlayerType::Human,&_player);
-        case Player_mode::AI_eazy:
-            _AI_eazy.color=color;
-            return createPlayer(PlayerType::AI_search,&_AI_eazy);
-        case Player_mode::AI_hard:
-            _AI_hard.color=color;
-            return createPlayer(PlayerType::AI_search,&_AI_hard);
-        case Player_mode::AI_nn:
-            _AI_nn.color=color;
-            return createPlayer(PlayerType::AI_NN,&_AI_nn);
-        case Player_mode::AI_MCTS:
-            _AI_hard.color=color;
-            return createPlayer(PlayerType::AI_MCTS,&_AI_hard);
-        default:throw 0;
+const char* modeName(PlayerMode m){
+    switch(m){
+        case PlayerMode::Human:  return "玩家";
+        case PlayerMode::AIEasy: return "简单AI";
+        case PlayerMode::AIHard: return "困难AI";
+        case PlayerMode::AINN:   return "神经网络AI";
+        case PlayerMode::AIMCTS: return "MCTS AI";
     }
+    return "?";
 }
 
-void GameState::initGame(){
-    board.clear();
-    bool blackFirst=randInt(0,1);
-    tie(color[blackFirst],color[blackFirst^1])=make_pair(Chess_status::Black,Chess_status::White);
-    turn=blackFirst;
-    gameOver=lastr=lastc=-1;
-    moveCount=0;
-    st=stack<pair<int,int>>();
-    p[0]=new_qishou(pp[0],color[0]);
-    p[1]=new_qishou(pp[1],color[1]);
-}
-void GameState::ExitGame(){
-    p[0].reset();
-    p[1].reset();
-}
-void GameState::Handle_result(Action &result){
-    switch(result.type){
-        case ACT_MOVE:
-            board[result.row][result.col]=color[turn];
-            moveCount++;
-            lastr=result.row;
-            lastc=result.col;
-            st.emplace(result.row,result.col);
-            if(board.check_win(result.row,result.col,color[turn])){
-                gameOver=turn;
-                score[turn]++;
-            }else if(moveCount==BOARD_SIZE*BOARD_SIZE){
-                gameOver=2;
-            }else turn^=1;
-            break;
-        default:break;
-    }
-}
-void GameState::run(){
-    if(IsButtonClicked(restartBtn)){
-        initGame();
-    }else if(!~gameOver&&IsButtonClicked(resignBtn)){
-        gameOver=p[0]->isplayer()?1:0;
-        score[gameOver]++;
-    }
-    if(IsButtonClicked(returnBtn)){
-        if(!st.empty()){
-            gameOver=-1;
-            auto [r,c]=st.top();
-            st.pop();
-            board[r][c]=Chess_status::Empty;
-            if(st.empty()) lastc=lastr=-1;
-            else{
-                tie(r,c)=st.top();
-                st.pop();
-                board[r][c]=Chess_status::Empty;
-                if(st.empty()) lastc=lastr=-1;
-                else tie(lastr,lastc)=st.top();
-            }
+shared_ptr<Qishou> Game::makePlayer(PlayerMode mode, int color){
+    const char* nm = modeName(mode);
+    switch(mode){
+        case PlayerMode::Human:{
+            PlayerConfig c(BOARD_SIZE, BOARD_SIZE, color, nm);
+            return createPlayer(typeid(Player).name(), &c);
+        }
+        case PlayerMode::AIEasy:{
+            AI_searchConfig c(BOARD_SIZE, BOARD_SIZE, color, nm, 2, 8, 0, 4, 10);
+            return createPlayer(typeid(AI_search).name(), &c);
+        }
+        case PlayerMode::AIHard:{
+            AI_searchConfig c(BOARD_SIZE, BOARD_SIZE, color, nm, 2, 8, 6, 5, 10);
+            return createPlayer(typeid(AI_search).name(), &c);
+        }
+        case PlayerMode::AINN:{
+            AI_NNConfig c(BOARD_SIZE, BOARD_SIZE, color, nm, "model.txt");
+            return createPlayer(typeid(AI_NN).name(), &c);
+        }
+        case PlayerMode::AIMCTS:{
+            AI_basicConfig c(BOARD_SIZE, BOARD_SIZE, color, nm, 2, 8, 6);
+            return createPlayer(typeid(AI_MCTS).name(), &c);
         }
     }
-    if(!~gameOver){
-        auto result=p[turn]->turn(board);
-        Handle_result(result);
+    return nullptr;
+}
+
+Game::Game(PlayerMode p0, PlayerMode p1)
+    : board_(BOARD_SIZE, BOARD_SIZE), mode_{p0, p1}{
+    reset();
+}
+
+void Game::reset(){
+    board_.clear();
+    color_[0] = Chess_status::Black;
+    color_[1] = Chess_status::White;
+    turn_ = 0;
+    winner_ = -1;
+    lastr_ = lastc_ = -1;
+    moveCount_ = 0;
+    history_.clear();
+    p_[0] = makePlayer(mode_[0], color_[0]);
+    p_[1] = makePlayer(mode_[1], color_[1]);
+}
+
+void Game::update(){
+    if(over()) return;
+    Action a = p_[turn_]->turn(board_);
+    if(a.type != ACT_MOVE) return;
+    // 落子合法性二次校验：越界或已有子（如异步过期结果）直接忽略
+    if(!board_.in(a.row, a.col) || board_[a.row][a.col] != Chess_status::Empty)
+        return;
+    board_[a.row][a.col] = color_[turn_];
+    ++moveCount_;
+    lastr_ = a.row;
+    lastc_ = a.col;
+    history_.push_back({a.row, a.col, turn_});
+    if(board_.check_win(a.row, a.col, color_[turn_])){
+        winner_ = turn_;
+        ++score_[turn_];
+    }else if(moveCount_ == BOARD_SIZE * BOARD_SIZE){
+        winner_ = 2;
+    }else{
+        turn_ ^= 1;
     }
+}
+
+void Game::restart(){
+    reset();
+}
+
+void Game::resign(){
+    if(!over())
+        winner_ = 1 - turn_;
+}
+
+void Game::undo(){
+    if(history_.empty()) return;
+    int n = min(2, (int)history_.size());
+    for(int i = 0; i < n; ++i){
+        Move m = history_.back();
+        history_.pop_back();
+        board_[m.r][m.c] = Chess_status::Empty;
+        turn_ = m.who;
+        --moveCount_;
+    }
+    winner_ = -1;
+    lastr_ = history_.empty() ? -1 : history_.back().r;
+    lastc_ = history_.empty() ? -1 : history_.back().c;
 }

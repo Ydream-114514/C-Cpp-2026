@@ -2,7 +2,7 @@
 #include "ai_basic.h"
 #include "player_factory.h"
 
-static PlayerRegistrar<AI_basic,AI_basicConfig> reg_ai_search(PlayerType::AI_basic);
+static PlayerRegistrar<AI_basic,AI_basicConfig> reg_ai_search;
 
 Action AI_basic::turn(const Board &board)const{
     if(!thinking_){

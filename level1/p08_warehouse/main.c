@@ -142,8 +142,11 @@ void Exit(){
 	list_path(path);
 	freopen(path,"w",stdout);
 	printf("%d\n",cnt);
-	for(int i=0;i<cnt;++i)
+	for(int i=0;i<cnt;++i){
 		printf("%s %s\n",st[i].name,st[i].num);
+		free(st[i].name);
+		free(st[i].num);
+	}
 	fclose(stdout);
 	exit(0);
 }

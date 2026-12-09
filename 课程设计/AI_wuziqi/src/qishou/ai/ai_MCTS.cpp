@@ -1,7 +1,7 @@
 #include "ai_MCTS.h"
 #include "player_factory.h"
 
-static PlayerRegistrar<AI_MCTS,AI_MCTSConfig> reg_ai_MCTS(PlayerType::AI_MCTS);
+static PlayerRegistrar<AI_MCTS,AI_MCTSConfig> reg_ai_MCTS;
 
 bool check(const Board &mp,int x,int y){
     if(mp[x][y]!=Chess_status::Empty) return 0;
