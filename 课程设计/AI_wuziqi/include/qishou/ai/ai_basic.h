@@ -14,18 +14,9 @@ struct AI_basicConfig:QishouConfig{
          pace(pace),vcfDepth_(vcfDepth_),vctDepth_(vctDepth_){}
 };
 
-class AI_basic : public Qishou,public enable_shared_from_this<AI_basic>,private ZobristHash{
+class AI_basic : public Qishou,public enable_shared_from_this<AI_basic>{
 protected:
     const Score_type Win_score     =1e8;
-    const Score_type Full_Four     =1e6;
-    const Score_type Full_Three    =1e5;
-    const Score_type Full_Two      =1e4;
-    const Score_type Not_Full_Four =3e5;
-    const Score_type Not_Full_Three=4e4;
-    const Score_type Not_Full_Two  =2e3;
-    const Score_type Die_Four      =4e2;
-    const Score_type Die_Three     =3e2;
-    const Score_type Die_Two       =3e1;
 private:
     mutable future<Action> future_;
     mutable bool thinking_ = false;
@@ -37,16 +28,18 @@ private:
     Action check_Four_cand(const Board&,int,const vector<pair<int,int>>&)const;
     Action check_Four_at(const Board&,int,int,int)const;
     vector<Action> check_live_Three1_at(const Board&,int,int,int)const;
+    mutable ZobristHash<pair<int,int>> zobristhash;
     Action vct_impl(Board&,int,int,unsigned long long)const;
 public:
-    AI_basic(AI_basicConfig *x):Qishou(x),ZobristHash(x->row,x->col),
-        pace(x->pace),vcfDepth_(x->vcfDepth_),vctDepth_(x->vctDepth_){}
+    AI_basic(AI_basicConfig *x):Qishou(x),pace(x->pace),
+        vcfDepth_(x->vcfDepth_),vctDepth_(x->vctDepth_),
+        zobristhash(x->row,x->col){}
     Action turn(const Board &)const override;
     bool isThinking()const override{return thinking_;}
     bool isplayer()const override{return 0;}
 protected:
     bool check_model(const Board&,int,int,int,int,const vector<int>&,int,bool)const;
-    Score_type patternScore(int,int,int)const;
+    Score_type scan(const Board&,int,int,int,int,int)const;
     Score_type calc(const Board&,int)const;
     Score_type get_score(const Board&)const;
     Action vcf(Board&,int,int)const;

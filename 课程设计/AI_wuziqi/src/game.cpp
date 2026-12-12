@@ -23,7 +23,7 @@ shared_ptr<Qishou> Game::makePlayer(PlayerMode mode, int color){
             return createPlayer(typeid(AI_search).name(), &c);
         }
         case PlayerMode::AIHard:{
-            AI_searchConfig c(BOARD_SIZE, BOARD_SIZE, color, nm, 2, 8, 6, 5, 10);
+            AI_searchConfig c(BOARD_SIZE, BOARD_SIZE, color, nm, 2, 8, 6, 12, 8);
             return createPlayer(typeid(AI_search).name(), &c);
         }
         case PlayerMode::AINN:{

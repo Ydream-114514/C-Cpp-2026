@@ -1,8 +1,16 @@
 #include "common.h"
 #include "ai_basic.h"
 #include "player_factory.h"
-
-static PlayerRegistrar<AI_basic,AI_basicConfig> reg_ai_search;
+namespace{
+    PlayerRegistrar<AI_basic,AI_basicConfig> reg_ai_search;
+    const int dirs[4][2]={{0,1},{1,0},{1,1},{1,-1}};
+    const vector<int> live3_pattern={0,0,1,1,1,0,0};
+    const int kVctTimeLimitMs=2000;
+    Score_type Calc(int cnt,int pc1,int pc2){
+        static double p[5]={0.0,2,1.1,0.7,0.5};
+        return exp(3*cnt*cnt*(p[min(pc1,4)]+p[min(pc2,4)]));
+    }
+}
 
 Action AI_basic::turn(const Board &board)const{
     if(!thinking_){
@@ -21,82 +29,67 @@ Action AI_basic::turn(const Board &board)const{
     return {ACT_JUMP,-1,-1};
 }
 
-
-static const int dirs[4][2]={{0,1},{1,0},{1,1},{1,-1}};
-static const vector<int> live3_pattern={0,0,1,1,1,0,0};
-static const int kVctTimeLimitMs=2000;
-
-
-Score_type AI_basic::patternScore(int cnt,int lcnt,int rcnt)const{
-    if(cnt>=5) return Win_score;
-    if(lcnt>rcnt) swap(lcnt,rcnt);
-    switch(cnt){
-        case 4:return lcnt?Full_Four:(rcnt?Not_Full_Four:Die_Four);
-        case 3:return lcnt?(rcnt>=2?Full_Three:Not_Full_Three):(rcnt?Not_Full_Three:Die_Three);
-        case 2:return lcnt>=2?Full_Two:(lcnt==1?(rcnt>=3?Full_Two:Not_Full_Two):(min(rcnt,3)+1)*Die_Two);
-        default:return 0;
+Score_type AI_basic::scan(const Board &mp,int r,int c,int dr,int dc,int color)const{
+    Score_type score=0;
+    int pr=r,pc=c;
+    static stack<pair<int,int>> st;
+    int cnt=0,lst=-1;
+    auto clean_st=[&](){
+        int pcnt=0;
+        while(!st.empty()){
+            auto [lst,cnt]=st.top();
+            st.pop();
+            if(lst==1){
+                if(st.empty()){
+                    score+=Calc(cnt,pcnt,0);
+                }else{
+                    auto [llst,lcnt]=st.top();
+                    st.pop();
+                    score+=Calc(cnt,pcnt,lcnt);
+                    pcnt=cnt;
+                }
+            }
+        }
+    };
+    while(mp.in(pr,pc)){
+        if(mp[pr][pc]==lst){
+            ++cnt;
+        }else{
+            if(lst!=-1) st.push({lst,cnt});
+            if(mp[pr][pc]!=3-color){
+                lst=mp[pr][pc]==color;
+                cnt=1;
+            }else{
+                clean_st();
+            }
+        }
+        pr+=dr,pc+=dc;
     }
-};
+    clean_st();
+    return score;
+}
 Score_type AI_basic::calc(const Board & mp,int color)const{
     Score_type score=0;
     for(int r=0;r<row;++r)
-        for(int c=0;c<col;++c)
-            for(const auto& [dr,dc]:dirs){
-                if(mp[r][c]!=color) continue;
-                int pr=r-dr, pc=c-dc;
-                if(mp.in(pr,pc)){
-                    if(mp[pr][pc]==Chess_status::Empty) score+=10;
-                    else if(mp[pr][pc]==color) score+=20;
-                    else if(mp[pr][pc]==3-color) score-=20;
-                    else throw 0;
-                }
-                pr=r+dr, pc=c+dc;
-                if(mp.in(pr,pc)){
-                    if(mp[pr][pc]==Chess_status::Empty) score+=10;
-                    else if(mp[pr][pc]==color) score+=20;
-                    else if(mp[pr][pc]==3-color) score-=20;
-                    else throw 0;
-                }
-            }
+        scan(mp,r,0,0,1,color);
+    for(int c=0;c<col;++c)
+        scan(mp,0,c,1,0,color);
+    for(int r=0;r<row;++r){
+        scan(mp,r,0,1,1,color);
+        scan(mp,r,col-1,1,-1,color);
+    }
+    for(int c=1;c<col-1;++c){
+        scan(mp,0,c,1,1,color);
+        scan(mp,0,c,1,-1,color);
+    }
     return score;
-    // Score_type score=0;
-    // for(const auto& [dr,dc]:dirs)
-    //     for(int r=0;r<row;++r)
-    //         for(int c=0;c<col;++c){
-    //             if(mp[r][c]!=color) continue;
-    //             int pr=r-dr, pc=c-dc;
-    //             if(in(pr,pc)&&mp[pr][pc]==color) continue;
-    //             int cnt=0;
-    //             int nr=r, nc=c;
-    //             while(in(nr,nc)&&mp[nr][nc]==color){
-    //                 ++cnt;
-    //                 nr+=dr;
-    //                 nc+=dc;
-    //             }
-    //             int rcnt=0;
-    //             int rr=nr, rc=nc;
-    //             while(in(rr,rc)&&mp[rr][rc]==Chess_status::Empty){
-    //                 ++rcnt;
-    //                 rr+=dr;
-    //                 rc+=dc;
-    //             }
-    //             int lcnt=0;
-    //             int lr=r-dr, lc=c-dc;
-    //             while(in(lr,lc)&&mp[lr][lc]==Chess_status::Empty){
-    //                 ++lcnt;
-    //                 lr-=dr;
-    //                 lc-=dc;
-    //             }
-    //             score+=patternScore(cnt,lcnt,rcnt);
-    //         }
-    // return score;
 }
 Score_type AI_basic::get_score(const Board &mp)const{
     auto score1=calc(mp,color);
     auto score2=calc(mp,3-color);
     if(score1>=Win_score) return Win_score;
     if(score2>=Win_score) return -Win_score;
-    return score1-score2*0.8f;
+    return score1-score2*1.2f;
 }
 
 bool AI_basic::check(const Board &mp,int x,int y)const{
@@ -107,7 +100,6 @@ bool AI_basic::check(const Board &mp,int x,int y)const{
                 return 1;
     return 0;
 }
-
 
 struct model{
     vector<int> model;
@@ -323,8 +315,8 @@ Action AI_basic::vct_impl(Board &mp,int dep,int color,unsigned long long Hash)co
         return {ACT_JUMP,-1,-1};
     ++vct_nodes;
 
-    if(Find(Hash)){
-        auto [r,c]=Get(Hash);
+    if(zobristhash.Find(Hash)){
+        auto [r,c]=zobristhash.Get(Hash);
         return {ACT_MOVE,r,c};
     }
 
@@ -338,7 +330,7 @@ Action AI_basic::vct_impl(Board &mp,int dep,int color,unsigned long long Hash)co
     auto res=check_Four_cand(mp,color,cand);
     if(res.type!=ACT_JUMP){
         auto [ignore,r,c]=res;
-        const_cast<AI_basic*>(this)->Insert(Hash,r,c);
+        zobristhash.Insert(Hash,{r,c});
         return res;
     }
     if(dep==0) return {ACT_JUMP,-1,-1};
@@ -351,11 +343,11 @@ Action AI_basic::vct_impl(Board &mp,int dep,int color,unsigned long long Hash)co
         if(res.type!=ACT_JUMP){
             auto [ignore,mr,mc]=res;
             mp[mr][mc]=3-color;
-            res=vct_impl(mp,dep-1,color,Add(Add(Hash,r,c,color),mr,mc,3-color));
+            res=vct_impl(mp,dep-1,color,zobristhash.Add(zobristhash.Add(Hash,r,c,color),mr,mc,3-color));
             mp[mr][mc]=Chess_status::Empty;
             if(res.type!=ACT_JUMP){
                 mp[r][c]=Chess_status::Empty;
-                const_cast<AI_basic*>(this)->Insert(Hash,r,c);
+                zobristhash.Insert(Hash,{r,c});
                 return {ACT_MOVE,r,c};
             }
         }
@@ -366,7 +358,7 @@ Action AI_basic::vct_impl(Board &mp,int dep,int color,unsigned long long Hash)co
         }
         for(auto &[ignore,mr,mc]:res1){
             mp[mr][mc]=3-color;
-            res=vct_impl(mp,dep-1,color,Add(Add(Hash,r,c,color),mr,mc,3-color));
+            res=vct_impl(mp,dep-1,color,zobristhash.Add(zobristhash.Add(Hash,r,c,color),mr,mc,3-color));
             mp[mr][mc]=Chess_status::Empty;
             if(res.type==ACT_JUMP){
                 mp[r][c]=Chess_status::Empty;
@@ -374,14 +366,14 @@ Action AI_basic::vct_impl(Board &mp,int dep,int color,unsigned long long Hash)co
             }
         }
         mp[r][c]=Chess_status::Empty;
-        const_cast<AI_basic*>(this)->Insert(Hash,r,c);
+        zobristhash.Insert(Hash,{r,c});
         return {ACT_MOVE,r,c};
     }
 
     res=check_live_Three(mp,color);
     if(res.type!=ACT_JUMP){
         auto [ignore,r,c]=res;
-        const_cast<AI_basic*>(this)->Insert(Hash,r,c);
+        zobristhash.Insert(Hash,{r,c});
         return res;
     }
 
@@ -392,10 +384,10 @@ Action AI_basic::vct_impl(Board &mp,int dep,int color,unsigned long long Hash)co
         if(res.type!=ACT_JUMP){
             auto [ignore,mr,mc]=res;
             mp[mr][mc]=3-color;
-            res=vct_impl(mp,dep-1,color,Add(Add(Hash,r,c,color),mr,mc,3-color));
+            res=vct_impl(mp,dep-1,color,zobristhash.Add(zobristhash.Add(Hash,r,c,color),mr,mc,3-color));
             mp[mr][mc]=mp[r][c]=Chess_status::Empty;
             if(res.type!=ACT_JUMP){
-                const_cast<AI_basic*>(this)->Insert(Hash,r,c);
+                zobristhash.Insert(Hash,{r,c});
                 return {ACT_MOVE,r,c};
             }
         }
@@ -416,7 +408,7 @@ Action AI_basic::vct_impl(Board &mp,int dep,int color,unsigned long long Hash)co
         bool flag=1;
         for(auto [ignore,mr,mc]:res1){
             mp[mr][mc]=3-color;
-            res=vct_impl(mp,dep-1,color,Add(Add(Hash,r,c,color),mr,mc,3-color));
+            res=vct_impl(mp,dep-1,color,zobristhash.Add(zobristhash.Add(Hash,r,c,color),mr,mc,3-color));
             mp[mr][mc]=Chess_status::Empty;
             if(res.type==ACT_JUMP){
                 mp[r][c]=Chess_status::Empty;
@@ -426,7 +418,7 @@ Action AI_basic::vct_impl(Board &mp,int dep,int color,unsigned long long Hash)co
         }
         mp[r][c]=Chess_status::Empty;
         if(flag){
-            const_cast<AI_basic*>(this)->Insert(Hash,r,c);
+            zobristhash.Insert(Hash,{r,c});
             return {ACT_MOVE,r,c};
         }
     }
@@ -478,7 +470,7 @@ Action AI_basic::suansha(Board &mp)const{
     cerr<<"not find duishou check_Four"<<endl;
 
     cerr<<"start my vct"<<endl;
-    res=vct(mp,vctDepth_,color,computeHash(mp));
+    res=vct(mp,vctDepth_,color,zobristhash.computeHash(mp));
     if(res.type!=ACT_JUMP) return res;
     cerr<<"not find my vct"<<endl;
     
