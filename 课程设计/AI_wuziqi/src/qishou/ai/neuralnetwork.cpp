@@ -267,7 +267,7 @@ void neural_network::load_data(string filename,vector<neural_matrix> &X,vector<n
 void neural_network::training(string file)const{
     vector<neural_matrix> X,Y;
     load_data(file,X,Y);
-    if(X.empty()){
+     if(X.empty()){
         cerr<<"没有可用训练样本，训练中止"<<endl;
         return;
     }

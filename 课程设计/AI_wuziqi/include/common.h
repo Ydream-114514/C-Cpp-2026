@@ -41,6 +41,7 @@ class Board:public vector<vector<int>>{
 public:
     Board()=delete;
     Board(int r,int c):vector<vector<int>>(r,vector<int>(c,Chess_status::Empty)),r(r),c(c){}
+    Board(pair<int,int> sz):Board(sz.first,sz.second){}
     bool in(int x,int y)const{
         return x>=0&&x<r&&y>=0&&y<c;
     }

@@ -172,16 +172,14 @@ Score_type AI_search::alpha_beta(Board &mp,unsigned long long Hash,Score_type al
         return v;
     }
 }
-Action AI_search::a_b_search(const Board &board)const{
-    zobristhash1.clear();
-    zobristhash2.clear();
-    auto mp=board;
-    auto st=collection(mp,color);
-    int x=-1,y=-1;
-    unsigned long long Hash=zobristhash1.computeHash(board);
+Action AI_search::a_b_search(Board &mp,vector<tuple<int,int,Score_type>> st)const{
     static const auto cmp=[](const tuple<int,int,Score_type> &a,const tuple<int,int,Score_type> &b){
         return get<2>(a)>get<2>(b);
     };
+    zobristhash1.clear();
+    zobristhash2.clear();
+    int x=-1,y=-1;
+    unsigned long long Hash=zobristhash1.computeHash(mp);
     ab_deadline=chrono::steady_clock::now()+chrono::milliseconds(kAbTimeLimitMs);
     ab_timeout=false;
     for(int max_dep=1;max_dep<=depth;++max_dep){
@@ -205,8 +203,31 @@ Action AI_search::a_b_search(const Board &board)const{
         x=bx;y=by;
         sort(st.begin(),st.end(),cmp);
     }
-    if(x==-1) return Rand_step(board);
+    if(x==-1) return Rand_step(mp);
     return{ACT_MOVE,x,y};
+}
+Action AI_search::a_b_search(const Board &board)const{
+    auto mp=board;
+    auto st=collection(mp,color);
+    return a_b_search(mp,st);
+}
+Action AI_search::compare(Board &mp,vector<pair<int,int>> points)const{
+    vector<tuple<int,int,Score_type>> st;
+    Board mp1(mp.get_size());
+    for(auto &[r,c]:points)
+        mp1[r][c]=1;
+    for(int r=0;r<row;++r)
+        for(int c=0;c<col;++c)
+            if(mp[r][c]==Chess_status::Empty&&mp.check_win(r,c,color))
+                mp1[r][c]=1;
+    for(int r=0;r<row;++r)
+        for(int c=0;c<col;++c)
+            if(mp1[r][c]==1){
+                mp1[r][c]=color;
+                st.emplace_back(r,c,get_score(mp1));
+                mp1[r][c]=Chess_status::Empty;
+            }
+    return a_b_search(mp,st);
 }
 Action AI_search::computeMove(Board mp)const{
     int cnt=mp.count();

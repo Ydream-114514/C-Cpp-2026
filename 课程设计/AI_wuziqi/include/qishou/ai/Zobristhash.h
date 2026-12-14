@@ -40,6 +40,9 @@ public:
     void Insert(unsigned long long hash_value,T val)const{
         hash_map[hash_value]=val;
     }
+    void Erase(unsigned long long hash_value)const{
+        hash_map.erase(hash_value);
+    }
     T Get(unsigned long long hash_value)const{
         return hash_map.at(hash_value);
     }
