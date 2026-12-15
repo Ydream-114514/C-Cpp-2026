@@ -48,6 +48,8 @@ protected:
     Action vcf(Board&,int,int)const;
     Action vct(Board&,int,int,unsigned long long)const;
     bool check_db_thr(const Board&,int,int,int)const;
+    bool check_if_Four_at(const Board&,int,int,int)const;
+    vector<tuple<int,int,Score_type>> select(const Board&,const vector<pair<int,int>>&)const;
     virtual Action compare(Board&,vector<pair<int,int>>)const;
     Action double_three(Board&,int)const;
     Action check_Four(const Board&,int)const;

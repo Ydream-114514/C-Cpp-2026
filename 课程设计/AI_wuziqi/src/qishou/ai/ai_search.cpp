@@ -172,7 +172,7 @@ Score_type AI_search::alpha_beta(Board &mp,unsigned long long Hash,Score_type al
         return v;
     }
 }
-Action AI_search::a_b_search(Board &mp,vector<tuple<int,int,Score_type>> st)const{
+Action AI_search::a_b_search(Board &mp,vector<tuple<int,int,Score_type>> &st)const{
     static const auto cmp=[](const tuple<int,int,Score_type> &a,const tuple<int,int,Score_type> &b){
         return get<2>(a)>get<2>(b);
     };
@@ -212,21 +212,7 @@ Action AI_search::a_b_search(const Board &board)const{
     return a_b_search(mp,st);
 }
 Action AI_search::compare(Board &mp,vector<pair<int,int>> points)const{
-    vector<tuple<int,int,Score_type>> st;
-    Board mp1(mp.get_size());
-    for(auto &[r,c]:points)
-        mp1[r][c]=1;
-    for(int r=0;r<row;++r)
-        for(int c=0;c<col;++c)
-            if(mp[r][c]==Chess_status::Empty&&mp.check_win(r,c,color))
-                mp1[r][c]=1;
-    for(int r=0;r<row;++r)
-        for(int c=0;c<col;++c)
-            if(mp1[r][c]==1){
-                mp1[r][c]=color;
-                st.emplace_back(r,c,get_score(mp1));
-                mp1[r][c]=Chess_status::Empty;
-            }
+    auto &&st=select(mp,points);
     return a_b_search(mp,st);
 }
 Action AI_search::computeMove(Board mp)const{

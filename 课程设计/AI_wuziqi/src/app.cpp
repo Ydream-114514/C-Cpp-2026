@@ -55,7 +55,7 @@ class MenuScene : public Scene{
 public:
     Scene* update() override;
     void draw() override{
-        DrawRectangleGradientV(0, 0, WIN_W, WIN_H, Theme::BG_TOP, Theme::BG_BOTTOM);
+        DrawRectangleGradientV(0, 0, WIN_W, WIN_H, WHITE, Theme::BG_BOTTOM);
         DrawTextAlign({"五子棋", {WIN_W/2.0f, 70.0f}, Theme::ACCENT, ALIGN_CENTER, ALIGN_CENTER, 56});
         DrawTextAlign({"选择对战模式", {WIN_W/2.0f, 122.0f}, Theme::TEXT_DIM, ALIGN_CENTER, ALIGN_CENTER, 22});
 
@@ -79,7 +79,7 @@ public:
 
     Scene* update() override;
     void draw() override{
-        DrawRectangleGradientV(0, 0, WIN_W, WIN_H, Theme::BG_TOP, Theme::BG_BOTTOM);
+        DrawRectangleGradientV(0, 0, WIN_W, WIN_H, WHITE, Theme::BG_BOTTOM);
         DrawBoard(game_.board(), game_.lastRow(), game_.lastCol());
 
         drawPlayerCard(game_.name(0), game_.color(0), game_.score(0), 0, game_.turn() == 0);

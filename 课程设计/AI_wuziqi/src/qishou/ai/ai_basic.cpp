@@ -4,7 +4,7 @@
 namespace{
     PlayerRegistrar<AI_basic,AI_basicConfig> reg_ai_search;
     const int dirs[4][2]={{0,1},{1,0},{1,1},{1,-1}};
-    const vector<int> live3_pattern={0,0,1,1,1,0,0};
+    
     const int kVctTimeLimitMs=2000;
     Score_type Calc(int cnt,int pc1,int pc2){
         return exp(pow(cnt/3.0f,(cnt>=3?1:0.1)*3*atan(pc1*pc2)));
@@ -174,20 +174,25 @@ Action AI_basic::check_Four_at(const Board &mp,int r,int c,int color)const{
         }
     return {ACT_JUMP,-1,-1};
 }
-model Two_steps_kill_model[]={
-    {{0,0,1,1,1,0},{{1,{}}}},
-    {{0,1,1,0,1,0},{{3,{}}}},
-    {{0,1,1,1,0,0},{{4,{}}}},
-    {{0,1,0,1,1,0},{{2,{}}}},
-};
-Action AI_basic::compare(Board &mp,vector<pair<int,int>> points)const{
+bool AI_basic::check_if_Four_at(const Board &mp,int r,int c,int color)const{
+    for(const auto &[dr,dc]:dirs)
+        for(int off=0;off<5;++off){
+            int sr=r-off*dr,sc=c-off*dc;
+            for(auto &it:One_step_kill_model)
+                if(check_model(mp,sr,sc,dr,dc,it.model,color,0)){
+                    return 1;
+                }
+        }
+    return 0;
+}
+vector<tuple<int,int,Score_type>> AI_basic::select(const Board &mp,const vector<pair<int,int>> &points)const{
     vector<tuple<int,int,Score_type>> st;
     Board mp1(mp.get_size());
     for(auto &[r,c]:points)
         mp1[r][c]=1;
     for(int r=0;r<row;++r)
         for(int c=0;c<col;++c)
-            if(mp[r][c]==Chess_status::Empty&&mp.check_win(r,c,color))
+            if(mp[r][c]==Chess_status::Empty&&check_if_Four_at(mp,r,c,color))
                 mp1[r][c]=1;
     for(int r=0;r<row;++r)
         for(int c=0;c<col;++c)
@@ -196,6 +201,10 @@ Action AI_basic::compare(Board &mp,vector<pair<int,int>> points)const{
                 st.emplace_back(r,c,get_score(mp1));
                 mp1[r][c]=Chess_status::Empty;
             }
+    return st;
+}
+Action AI_basic::compare(Board &mp,vector<pair<int,int>> points)const{
+    auto &&st=select(mp,points);
     static const auto cmp=[](const tuple<int,int,Score_type> &a,const tuple<int,int,Score_type> &b){
         return get<2>(a)<get<2>(b);
     };
@@ -203,27 +212,20 @@ Action AI_basic::compare(Board &mp,vector<pair<int,int>> points)const{
     return {ACT_MOVE,r,c};
 }
 Action AI_basic::_compare(Board &mp,vector<pair<int,int>> points)const{
-    vector<tuple<int,int,Score_type>> st;
-    Board mp1(mp.get_size());
-    for(auto &[r,c]:points)
-        mp1[r][c]=1;
-    for(int r=0;r<row;++r)
-        for(int c=0;c<col;++c)
-            if(mp[r][c]==Chess_status::Empty&&mp.check_win(r,c,color))
-                mp1[r][c]=1;
-    for(int r=0;r<row;++r)
-        for(int c=0;c<col;++c)
-            if(mp1[r][c]==1){
-                mp1[r][c]=color;
-                st.emplace_back(r,c,get_score(mp1));
-                mp1[r][c]=Chess_status::Empty;
-            }
+    auto &&st=select(mp,points);
     static const auto cmp=[](const tuple<int,int,Score_type> &a,const tuple<int,int,Score_type> &b){
         return get<2>(a)<get<2>(b);
     };
     auto [r,c,s]=*max_element(st.begin(),st.end(),cmp);
     return {ACT_MOVE,r,c};
 }
+model Two_steps_kill_model[]={
+    {{0,0,1,1,1,0},{{1,{}}}},
+    {{0,1,1,0,1,0},{{3,{}}}},
+    {{0,1,1,1,0,0},{{4,{}}}},
+    {{0,1,0,1,1,0},{{2,{}}}},
+};
+
 Action AI_basic::check_live_Three(Board &mp,int color)const{
     for(const auto &[dr,dc]:dirs)
         for(int r=0;r<row;++r)
@@ -245,7 +247,13 @@ Action AI_basic::check_live_Three(Board &mp,int color)const{
                 }
     return {ACT_JUMP,-1,-1};
 }
-
+model Two_steps_kill_model1[]={
+    {{0,0,1,1,1,0},{{0,{}},{1,{}},{5,{}}}},
+    {{0,1,1,0,1,0},{{0,{}},{3,{}},{5,{}}}},
+    {{0,1,1,1,0,0},{{0,{}},{4,{}},{5,{}}}},
+    {{0,1,0,1,1,0},{{0,{}},{2,{}},{5,{}}}},
+};
+const vector<int> live3_pattern={0,0,1,1,1,0,0};
 Action AI_basic::_check_live_Three(Board &mp,int color)const{
     for(const auto &[dr,dc]:dirs)
         for(int r=0;r<row;++r)
@@ -267,12 +275,6 @@ Action AI_basic::_check_live_Three(Board &mp,int color)const{
                 }
     return {ACT_JUMP,-1,-1};
 }
-model Two_steps_kill_model1[]={
-    {{0,0,1,1,1,0},{{0,{}},{1,{}},{5,{}}}},
-    {{0,1,1,0,1,0},{{0,{}},{3,{}},{5,{}}}},
-    {{0,1,1,1,0,0},{{0,{}},{4,{}},{5,{}}}},
-    {{0,1,0,1,1,0},{{0,{}},{2,{}},{5,{}}}},
-};
 vector<Action> AI_basic::check_live_Three1(Board &mp,int color)const{
     for(const auto &[dr,dc]:dirs)
         for(int r=0;r<row;++r)
