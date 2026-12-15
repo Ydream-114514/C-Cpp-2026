@@ -45,26 +45,80 @@ int AI_search::cheap_score(const Board &mp,int r,int c,int me)const{
 }
 
 vector<tuple<int,int,Score_type>> AI_search::collection(Board &mp,int me)const{
-    vector<tuple<int,int,Score_type>> st;
-    st.reserve(row*col);
+    int opp=3-me;
+    struct Cand{
+        int r,c;
+        int own,def;       // 我下这里的进攻价值 / 对方下这里的威胁价值
+        bool inDef=false;  // 是否由「防守前 K」选入
+    };
+    vector<Cand> cands;
+    cands.reserve(row*col);
     for(int i=0;i<row;++i)
         for(int j=0;j<col;++j)
             if(check(mp,i,j))
-                st.emplace_back(i,j,cheap_score(mp,i,j,me));
-    static const auto cmp=[](const tuple<int,int,Score_type> &a,const tuple<int,int,Score_type> &b){
-        return get<2>(a)>get<2>(b);
+                cands.push_back({i,j,cheap_score(mp,i,j,me),cheap_score(mp,i,j,opp)});
+
+    int k=min(K,(int)cands.size());
+    auto byOwn=[](const Cand &a,const Cand &b){
+        if(a.own!=b.own) return a.own>b.own;
+        if(a.r!=b.r) return a.r<b.r;
+        return a.c<b.c;
     };
-    int m=min(K*2,(int)st.size());
+    auto byDef=[](const Cand &a,const Cand &b){
+        if(a.def!=b.def) return a.def>b.def;
+        if(a.r!=b.r) return a.r<b.r;
+        return a.c<b.c;
+    };
+
+    // 第一阶段：进攻前 K 与防守前 K 合并，保证对方活三/冲四的封堵点不会被筛掉
+    vector<Cand> picked;
+    picked.reserve(2*k);
+    {
+        vector<Cand> tmp=cands;
+        nth_element(tmp.begin(),tmp.begin()+k,tmp.end(),byOwn);
+        picked.insert(picked.end(),tmp.begin(),tmp.begin()+k);
+    }
+    {
+        vector<Cand> tmp=cands;
+        nth_element(tmp.begin(),tmp.begin()+k,tmp.end(),byDef);
+        for(int idx=0;idx<k;++idx){
+            Cand c=tmp[idx];
+            c.inDef=true;
+            picked.push_back(c);
+        }
+    }
+    sort(picked.begin(),picked.end(),[](const Cand &a,const Cand &b){
+        if(a.r!=b.r) return a.r<b.r;
+        if(a.c!=b.c) return a.c<b.c;
+        return a.inDef>b.inDef;
+    });
+    picked.erase(unique(picked.begin(),picked.end(),[](const Cand &a,const Cand &b){
+        return a.r==b.r&&a.c==b.c;
+    }),picked.end());
+
+    // 第二阶段：精算。自己的局部分 + 对方若下这里的局部分，取最大值作为重要性
+    vector<tuple<int,int,Score_type>> st;
+    st.reserve(picked.size());
+    for(const auto &p:picked){
+        mp[p.r][p.c]=me;
+        Score_type s=mp.check_win(p.r,p.c,me)?4*Win_score:local_score(mp,p.r,p.c,me);
+        mp[p.r][p.c]=Chess_status::Empty;
+        if(p.inDef&&p.def>0){
+            mp[p.r][p.c]=opp;
+            Score_type d=mp.check_win(p.r,p.c,opp)?3*Win_score:local_score(mp,p.r,p.c,opp);
+            mp[p.r][p.c]=Chess_status::Empty;
+            s=max(s,d);
+        }
+        st.emplace_back(p.r,p.c,s);
+    }
+    static const auto cmp=[](const tuple<int,int,Score_type> &a,const tuple<int,int,Score_type> &b){
+        if(get<2>(a)!=get<2>(b)) return get<2>(a)>get<2>(b);
+        if(get<0>(a)!=get<0>(b)) return get<0>(a)<get<0>(b);
+        return get<1>(a)<get<1>(b);
+    };
+    int m=min(K,(int)st.size());
     nth_element(st.begin(),st.begin()+m,st.end(),cmp);
     st.resize(m);
-    for(auto &[i,j,s]:st){
-        mp[i][j]=me;
-        s=local_score(mp,i,j,me);
-        mp[i][j]=Chess_status::Empty;
-    }
-    int k=min(K,(int)st.size());
-    nth_element(st.begin(),st.begin()+k,st.end(),cmp);
-    st.resize(k);
     sort(st.begin(),st.end(),cmp);
     return st;
 }
@@ -172,7 +226,7 @@ Score_type AI_search::alpha_beta(Board &mp,unsigned long long Hash,Score_type al
         return v;
     }
 }
-Action AI_search::a_b_search(Board &mp,vector<tuple<int,int,Score_type>> &st)const{
+Action AI_search::a_b_search(Board &mp,vector<tuple<int,int,Score_type>> &st,int color)const{
     static const auto cmp=[](const tuple<int,int,Score_type> &a,const tuple<int,int,Score_type> &b){
         return get<2>(a)>get<2>(b);
     };
@@ -209,11 +263,11 @@ Action AI_search::a_b_search(Board &mp,vector<tuple<int,int,Score_type>> &st)con
 Action AI_search::a_b_search(const Board &board)const{
     auto mp=board;
     auto st=collection(mp,color);
-    return a_b_search(mp,st);
+    return a_b_search(mp,st,color);
 }
-Action AI_search::compare(Board &mp,vector<pair<int,int>> points)const{
-    auto &&st=select(mp,points);
-    return a_b_search(mp,st);
+Action AI_search::compare(Board &mp,vector<pair<int,int>> &points,int color)const{
+    auto &&st=select(mp,points,color);
+    return a_b_search(mp,st,color);
 }
 Action AI_search::computeMove(Board mp)const{
     int cnt=mp.count();

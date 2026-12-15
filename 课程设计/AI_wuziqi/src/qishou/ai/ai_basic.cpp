@@ -7,6 +7,9 @@ namespace{
     
     const int kVctTimeLimitMs=2000;
     Score_type Calc(int cnt,int pc1,int pc2){
+        if(cnt>=5) return Win_score;
+        else if(cnt==4&&(pc1+pc2)) return Win_score;
+        else if(cnt==3&&pc1&&pc2&&(pc1+pc2>=3)) return 1e12;
         return exp(pow(cnt/3.0f,(cnt>=3?1:0.1)*3*atan(pc1*pc2)));
     }
 }
@@ -31,55 +34,46 @@ Action AI_basic::turn(const Board &board)const{
 Score_type AI_basic::scan(const Board &mp,int r,int c,int dr,int dc,int color)const{
     Score_type score=0;
     int pr=r,pc=c;
-    static stack<pair<int,int>> st;
-    auto clean_st=[&](){
-        int pcnt=0;
-        while(!st.empty()){
-            auto [lst,cnt]=st.top();
-            st.pop();
-            if(lst==1){
-                if(st.empty()){
-                    score+=Calc(cnt,pcnt,0);
-                }else{
-                    auto [llst,lcnt]=st.top();
-                    st.pop();
-                    score+=Calc(cnt,pcnt,lcnt);
-                    pcnt=cnt;
-                }
-            }else pcnt=cnt;
-        }
-    };
-    int cnt=0,lst=-1;
+    int run=0;       // 当前连续己方子数
+    int left=0;      // 该连续段左侧的连续空位数
+    int empties=0;   // 当前连续空位数
     while(mp.in(pr,pc)){
-        if(mp[pr][pc]==lst){
-            ++cnt;
-        }else{
-            if(lst!=-1) st.push({lst,cnt});
-            if(mp[pr][pc]!=3-color){
-                lst=mp[pr][pc]==color;
-                cnt=1;
-            }else{
-                clean_st();
+        int v=mp[pr][pc];
+        if(v==color){
+            if(run>0&&empties==0) ++run;
+            else{
+                if(run>0) score+=Calc(run,left,empties);
+                run=1;
+                left=empties;
             }
+            empties=0;
+        }else if(v==Chess_status::Empty){
+            ++empties;
+        }else{       // 对方棋子或边界：结束当前连续段
+            if(run>0){
+                score+=Calc(run,left,empties);
+                run=0;
+            }
+            empties=0;
         }
         pr+=dr,pc+=dc;
     }
-    clean_st();
+    if(run>0) score+=Calc(run,left,empties);
     return score;
 }
 Score_type AI_basic::calc(const Board & mp,int color)const{
     Score_type score=0;
     for(int r=0;r<row;++r)
-        scan(mp,r,0,0,1,color);
+        score+=scan(mp,r,0,0,1,color);
     for(int c=0;c<col;++c)
-        scan(mp,0,c,1,0,color);
+        score+=scan(mp,0,c,1,0,color);
     for(int r=0;r<row;++r){
-        scan(mp,r,0,1,1,color);
-        scan(mp,r,col-1,1,-1,color);
+        score+=scan(mp,r,0,1,1,color);
+        score+=scan(mp,r,col-1,1,-1,color);
     }
     for(int c=1;c<col-1;++c){
-        scan(mp,0,c,1,1,color);
-        scan(mp,0,c,1,-1,color);
+        score+=scan(mp,0,c,1,1,color);
+        score+=scan(mp,0,c,1,-1,color);
     }
     return score;
 }
@@ -100,9 +94,10 @@ bool AI_basic::check(const Board &mp,int x,int y)const{
     return 0;
 }
 
+template<typename T=vector<int>>
 struct model{
     vector<int> model;
-    vector<pair<int,vector<int>>> pos;
+    vector<pair<int,T>> pos;
 };
 
 bool AI_basic::check_model(const Board  &mp,int r,int c,int dr,int dc,const vector<int> &_model,int color,bool rev)const{
@@ -122,7 +117,7 @@ bool AI_basic::check_model(const Board  &mp,int r,int c,int dr,int dc,const vect
     }
     return 0;
 }
-model One_step_kill_model[]={
+model<> One_step_kill_model[]={
     {{0,1,1,1,1},{{0,{}}}},
     {{1,0,1,1,1},{{1,{}}}},
     {{1,1,0,1,1},{{2,{}}}},
@@ -185,7 +180,7 @@ bool AI_basic::check_if_Four_at(const Board &mp,int r,int c,int color)const{
         }
     return 0;
 }
-vector<tuple<int,int,Score_type>> AI_basic::select(const Board &mp,const vector<pair<int,int>> &points)const{
+vector<tuple<int,int,Score_type>> AI_basic::select(const Board &mp,const vector<pair<int,int>> &points,int color)const{
     vector<tuple<int,int,Score_type>> st;
     Board mp1(mp.get_size());
     for(auto &[r,c]:points)
@@ -203,77 +198,68 @@ vector<tuple<int,int,Score_type>> AI_basic::select(const Board &mp,const vector<
             }
     return st;
 }
-Action AI_basic::compare(Board &mp,vector<pair<int,int>> points)const{
-    auto &&st=select(mp,points);
+Action AI_basic::compare(Board &mp,vector<pair<int,int>> &points,int color)const{
+    auto &&st=select(mp,points,color);
     static const auto cmp=[](const tuple<int,int,Score_type> &a,const tuple<int,int,Score_type> &b){
         return get<2>(a)<get<2>(b);
     };
     auto [r,c,s]=*max_element(st.begin(),st.end(),cmp);
     return {ACT_MOVE,r,c};
 }
-Action AI_basic::_compare(Board &mp,vector<pair<int,int>> points)const{
-    auto &&st=select(mp,points);
+Action AI_basic::_compare(Board &mp,vector<pair<int,int>> &points,int color)const{
+    auto &&st=select(mp,points,color);
     static const auto cmp=[](const tuple<int,int,Score_type> &a,const tuple<int,int,Score_type> &b){
         return get<2>(a)<get<2>(b);
     };
     auto [r,c,s]=*max_element(st.begin(),st.end(),cmp);
     return {ACT_MOVE,r,c};
 }
-model Two_steps_kill_model[]={
-    {{0,0,1,1,1,0},{{1,{}}}},
-    {{0,1,1,0,1,0},{{3,{}}}},
-    {{0,1,1,1,0,0},{{4,{}}}},
-    {{0,1,0,1,1,0},{{2,{}}}},
+const vector<int> live3_pattern={0,0,1,1,1,0,0};
+const vector<int> live3_pattern1={0,0,1,1,1,0};
+model<> Two_steps_kill_model[]={
+    {{0,1,1,0,1,0},{{0,{}},{3,{}},{5,{}}}},
+    {{0,1,1,1,0,0},{{0,{}},{4,{}},{5,{}}}},
+    {{0,1,0,1,1,0},{{0,{}},{2,{}},{5,{}}}},
 };
-
-Action AI_basic::check_live_Three(Board &mp,int color)const{
+vector<pair<int,int>> AI_basic::get_points(Board &mp,int color)const{
+    vector<pair<int,int>> st;
+    st.reserve(10);
     for(const auto &[dr,dc]:dirs)
         for(int r=0;r<row;++r)
             for(int c=0;c<col;++c){
                 if(check_model(mp,r,c,dr,dc,live3_pattern,color,0)){
-                    int mr=r+dr*1,mc=c+dc*1;
-                    int yr=r+dr*5,yc=c+dc*5;
-                    return compare(mp,{{mr,mc},{yr,yc}});
+                    st.emplace_back(r+dr*1,c+dc*1);
+                    st.emplace_back(r+dr*5,c+dc*5);
+                }else if(check_model(mp,r,c,dr,dc,live3_pattern1,color,0)){
+                    st.emplace_back(r,c);
+                    st.emplace_back(r+dr*1,c+dc*1);
+                    st.emplace_back(r+dr*5,c+dc*5);
                 }
             }
-    for(const auto &[dr,dc]:dirs)
-        for(int r=0;r<row;++r)
-            for(int c=0;c<col;++c)
-                for(auto &it:Two_steps_kill_model){
-                    if(check_model(mp,r,c,dr,dc,it.model,color,0)){
-                        int cnt=it.pos[0].first;
-                        return {ACT_MOVE,r+dr*cnt,c+dc*cnt};
-                    }
-                }
-    return {ACT_JUMP,-1,-1};
+    for(auto &it:Two_steps_kill_model)
+        for(const auto &[dr,dc]:dirs)
+            for(int r=0;r<row;++r)
+                for(int c=0;c<col;++c)
+                    if(check_model(mp,r,c,dr,dc,it.model,color,0))
+                        for(auto &[d,ignore]:it.pos)
+                            st.emplace_back(r+d*dr,c+d*dc);
+    return st;
 }
-model Two_steps_kill_model1[]={
+Action AI_basic::check_live_Three(Board &mp,int color)const{
+    auto &&st=get_points(mp,color);
+    if(st.empty()) return {ACT_JUMP,-1,-1};
+    return compare(mp,st,3-color);
+}
+model<> Two_steps_kill_model1[]={
     {{0,0,1,1,1,0},{{0,{}},{1,{}},{5,{}}}},
     {{0,1,1,0,1,0},{{0,{}},{3,{}},{5,{}}}},
     {{0,1,1,1,0,0},{{0,{}},{4,{}},{5,{}}}},
     {{0,1,0,1,1,0},{{0,{}},{2,{}},{5,{}}}},
 };
-const vector<int> live3_pattern={0,0,1,1,1,0,0};
 Action AI_basic::_check_live_Three(Board &mp,int color)const{
-    for(const auto &[dr,dc]:dirs)
-        for(int r=0;r<row;++r)
-            for(int c=0;c<col;++c){
-                if(check_model(mp,r,c,dr,dc,live3_pattern,color,0)){
-                    int mr=r+dr*1,mc=c+dc*1;
-                    int yr=r+dr*5,yc=c+dc*5;
-                    return _compare(mp,{{mr,mc},{yr,yc}});
-                }
-            }
-    for(const auto &[dr,dc]:dirs)
-        for(int r=0;r<row;++r)
-            for(int c=0;c<col;++c)
-                for(auto &it:Two_steps_kill_model){
-                    if(check_model(mp,r,c,dr,dc,it.model,color,0)){
-                        int cnt=it.pos[0].first;
-                        return {ACT_MOVE,r+dr*cnt,c+dc*cnt};
-                    }
-                }
-    return {ACT_JUMP,-1,-1};
+    auto &&st=get_points(mp,color);
+    if(st.empty()) return {ACT_JUMP,-1,-1};
+    return _compare(mp,st,3-color);
 }
 vector<Action> AI_basic::check_live_Three1(Board &mp,int color)const{
     for(const auto &[dr,dc]:dirs)
@@ -327,7 +313,7 @@ vector<Action> AI_basic::check_live_Three1_at(const Board &mp,int r,int c,int co
         }
     return {};
 }
-model vcf_model[]={
+model<> vcf_model[]={
     {{0,0,1,1,1},{{0,{1}},{1,{0}}}},
     {{0,1,0,1,1},{{0,{2}},{2,{0}}}},
     {{0,1,1,0,1},{{0,{3}},{3,{0}}}},
@@ -499,7 +485,7 @@ Action AI_basic::vct_impl(Board &mp,int dep,int color,unsigned long long Hash)co
     // cout<<"check_points12"<<endl;
     return {ACT_JUMP,-1,-1};
 }
-model db_thr_model[]={
+model<> db_thr_model[]={
     {{0,0,0,1,1,0},{{1,{}}}},
     {{0,0,0,1,1,0},{{2,{}}}},
     {{0,0,1,1,0,0},{{1,{}}}},
@@ -550,30 +536,30 @@ Action AI_basic::suansha(Board &mp)const{
     zobristhash.clear();
     cerr<<"not find my vct"<<endl;
     
-    cerr<<"start my check_live_Three"<<endl;
-    res=check_live_Three(mp,color);
-    if(res.type!=ACT_JUMP) return res;
-    cerr<<"not find my check_live_Three"<<endl;
+    // cerr<<"start my check_live_Three"<<endl;
+    // res=check_live_Three(mp,color);
+    // if(res.type!=ACT_JUMP) return res;
+    // cerr<<"not find my check_live_Three"<<endl;
 
-    cerr<<"start duishou check_live_Three"<<endl;
-    res=check_live_Three(mp,3-color);
-    if(res.type!=ACT_JUMP) return res;
-    cerr<<"not find duishou check_live_Three"<<endl;
+    // cerr<<"start duishou check_live_Three"<<endl;
+    // res=check_live_Three(mp,3-color);
+    // if(res.type!=ACT_JUMP) return res;
+    // cerr<<"not find duishou check_live_Three"<<endl;
 
-    cerr<<"start my double_three"<<endl;
-    res=double_three(mp,color);
-    if(res.type!=ACT_JUMP) return res;
-    cerr<<"not find my double_three"<<endl;
+    // cerr<<"start my double_three"<<endl;
+    // res=double_three(mp,color);
+    // if(res.type!=ACT_JUMP) return res;
+    // cerr<<"not find my double_three"<<endl;
 
-    cerr<<"start my vcf"<<endl;
-    res=vcf(mp,vcfDepth_,color);
-    if(res.type!=ACT_JUMP) return res;
-    cerr<<"not find my vcf"<<endl;
+    // cerr<<"start my vcf"<<endl;
+    // res=vcf(mp,vcfDepth_,color);
+    // if(res.type!=ACT_JUMP) return res;
+    // cerr<<"not find my vcf"<<endl;
 
-    cerr<<"start duishou double_three"<<endl;
-    res=double_three(mp,3-color);
-    if(res.type!=ACT_JUMP) return res;
-    cerr<<"not find duishou double_three"<<endl;
+    // cerr<<"start duishou double_three"<<endl;
+    // res=double_three(mp,3-color);
+    // if(res.type!=ACT_JUMP) return res;
+    // cerr<<"not find duishou double_three"<<endl;
 
     return {ACT_JUMP,-1,-1};
 }

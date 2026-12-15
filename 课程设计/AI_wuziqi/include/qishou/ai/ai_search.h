@@ -37,9 +37,9 @@ private:
     int cheap_score(const Board&,int,int,int)const;
     vector<tuple<int,int,Score_type>> collection(Board&,int)const;
     Score_type alpha_beta(Board&,unsigned long long,Score_type,Score_type,int,int,bool)const;
-    Action a_b_search(Board&,vector<tuple<int,int,Score_type>>&)const;
+    Action a_b_search(Board&,vector<tuple<int,int,Score_type>>&,int)const;
     Action a_b_search(const Board&)const;
 protected:
     virtual Action computeMove(Board)const;
-    virtual Action compare(Board&,vector<pair<int,int>>)const;
+    virtual Action compare(Board&,vector<pair<int,int>>&,int)const;
 };
