@@ -16,7 +16,7 @@ struct Node{
     int vis=0,r,c;
     bool isexpand=0;
     int tot=0;
-    int val=0;
+    double val=0;
     double C=1.0,U=0;
     vector<unique_ptr<Node>> son;
     Node(){};
@@ -65,7 +65,27 @@ pair<int,int> findWinningMove(Board &mp,int who,int R,int C){
     return {-1,-1};
 }
 
-int AI_MCTS::Simulation(Board &mp,int color,int max_dep=50)const{
+AI_MCTS::AI_MCTS(AI_MCTSConfig *x)
+    :AI_basic(x),model(x->row,x->col),model_weight(max(0.0f,min(1.0f,x->model_weight))){
+    has_model=model.load_model(x->model_file);
+    if(!has_model)
+        cerr<<"[MCTS] 胜率模型加载失败，回退为纯随机模拟: "<<x->model_file<<endl;
+}
+
+double AI_MCTS::LeafValue(Board &mp,int color)const{
+    int winner=existingWinner(mp);
+    if(winner) return winner==color?1.0:-1.0;
+
+    // 先预测，再用模拟继续走子（Simulation 会修改棋盘）
+    float winrate=has_model?model.predict(mp,color):0.5f;
+    int sim=Simulation(mp,color);
+    if(!has_model) return sim;
+
+    double net_value=2.0*winrate-1.0;
+    return model_weight*net_value+(1.0-model_weight)*sim;
+}
+
+int AI_MCTS::Simulation(Board &mp,int color,int max_dep)const{
     int winner=existingWinner(mp);
     if(winner) return winner==color?1:-1;
     auto [R,C]=mp.get_size();
@@ -123,7 +143,7 @@ pair<int,int> AI_MCTS::MCTS(Board &mp)const{
             bool terminal=tmp.check_win(rt->r,rt->c,3-cr);
             if(!terminal) rt->expansion(tmp);
         }
-        int val=Simulation(tmp,cr);
+        double val=LeafValue(tmp,cr);
         for(auto it=path.rbegin();it!=path.rend();++it){
             (*it)->vis++;
             (*it)->val+=val;

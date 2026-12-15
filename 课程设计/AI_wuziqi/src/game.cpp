@@ -31,7 +31,7 @@ shared_ptr<Qishou> Game::makePlayer(PlayerMode mode, int color){
             return createPlayer(typeid(AI_NN).name(), &c);
         }
         case PlayerMode::AIMCTS:{
-            AI_basicConfig c(BOARD_SIZE, BOARD_SIZE, color, nm, 2, 8, 6);
+            AI_MCTSConfig c(BOARD_SIZE, BOARD_SIZE, color, nm, 2, 8, 6, "debug/winrate_model.txt");
             return createPlayer(typeid(AI_MCTS).name(), &c);
         }
     }
