@@ -19,11 +19,11 @@ shared_ptr<Qishou> Game::makePlayer(PlayerMode mode, int color){
             return createPlayer(typeid(Player).name(), &c);
         }
         case PlayerMode::AIEasy:{
-            AI_searchConfig c(BOARD_SIZE, BOARD_SIZE, color, nm, 2, 8, 0, 4, 10);
+            AI_searchConfig c(BOARD_SIZE, BOARD_SIZE, color, nm, 2, 8, 1, 4, 10);
             return createPlayer(typeid(AI_search).name(), &c);
         }
         case PlayerMode::AIHard:{
-            AI_searchConfig c(BOARD_SIZE, BOARD_SIZE, color, nm, 2, 8, 6, 12, 8);
+            AI_searchConfig c(BOARD_SIZE, BOARD_SIZE, color, nm, 2, 8, 8, 12, 8);
             return createPlayer(typeid(AI_search).name(), &c);
         }
         case PlayerMode::AINN:{
@@ -31,7 +31,7 @@ shared_ptr<Qishou> Game::makePlayer(PlayerMode mode, int color){
             return createPlayer(typeid(AI_NN).name(), &c);
         }
         case PlayerMode::AIMCTS:{
-            AI_MCTSConfig c(BOARD_SIZE, BOARD_SIZE, color, nm, 2, 8, 6, "debug/winrate_model.txt");
+            AI_MCTSConfig c(BOARD_SIZE, BOARD_SIZE, color, nm, 2, 8, 8, "debug/winrate_model.txt");
             return createPlayer(typeid(AI_MCTS).name(), &c);
         }
     }

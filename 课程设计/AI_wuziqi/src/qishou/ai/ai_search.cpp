@@ -265,10 +265,6 @@ Action AI_search::a_b_search(const Board &board)const{
     auto st=collection(mp,color);
     return a_b_search(mp,st,color);
 }
-Action AI_search::compare(Board &mp,vector<pair<int,int>> &points,int color)const{
-    auto &&st=select(mp,points,color);
-    return a_b_search(mp,st,color);
-}
 Action AI_search::computeMove(Board mp)const{
     int cnt=mp.count();
     if(cnt==0) return {ACT_MOVE,row/2,col/2};

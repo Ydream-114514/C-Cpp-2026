@@ -41,5 +41,4 @@ private:
     Action a_b_search(const Board&)const;
 protected:
     virtual Action computeMove(Board)const;
-    virtual Action compare(Board&,vector<pair<int,int>>&,int)const;
 };
