@@ -6,7 +6,7 @@ static PlayerRegistrar<AI_search,AI_searchConfig> reg_ai_search;
 
 static const int dirs[4][2]={{0,1},{1,0},{1,1},{1,-1}};
 static const Score_type INF=1e18;
-static const int kAbTimeLimitMs=3000;
+static const int kAbTimeLimitMs=100000;
 
 Score_type AI_search::local_score(const Board &mp,int r,int c,int me)const{
     int r0=max(0,r-4),c0=max(0,c-4);
