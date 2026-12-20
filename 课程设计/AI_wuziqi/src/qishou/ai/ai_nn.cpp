@@ -13,5 +13,5 @@ Action AI_NN::computeMove(Board mp)const{
     int r,c;
     r=val/col;
     c=val%col;
-    return {ACT_MOVE,r,c};
+    return{ACT_MOVE,r,c};
 }

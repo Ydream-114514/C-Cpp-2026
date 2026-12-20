@@ -30,13 +30,17 @@ int AI_search::cheap_score(const Board &mp,int r,int c,int me)const{
         int c1=0,c2=0;
         for(int k=1;k<=4;++k){
             int nr=r+dr*k,nc=c+dc*k;
-            if(mp.in(nr,nc)&&mp[nr][nc]==me) ++c1;
-            else break;
+            if(mp.in(nr,nc)&&mp[nr][nc]==me)
+                ++c1;
+            else
+                break;
         }
         for(int k=1;k<=4;++k){
             int nr=r-dr*k,nc=c-dc*k;
-            if(mp.in(nr,nc)&&mp[nr][nc]==me) ++c2;
-            else break;
+            if(mp.in(nr,nc)&&mp[nr][nc]==me)
+                ++c2;
+            else
+                break;
         }
         int t=c1+c2;
         s+=t*t;
@@ -48,8 +52,8 @@ vector<tuple<int,int,Score_type>> AI_search::collection(Board &mp,int me)const{
     int opp=3-me;
     struct Cand{
         int r,c;
-        int own,def;       // 我下这里的进攻价值 / 对方下这里的威胁价值
-        bool inDef=false;  // 是否由「防守前 K」选入
+        int own,def; // 我下这里的进攻价值 / 对方下这里的威胁价值
+        bool inDef=false; // 是否由「防守前 K」选入
     };
     vector<Cand> cands;
     cands.reserve(row*col);
@@ -60,13 +64,17 @@ vector<tuple<int,int,Score_type>> AI_search::collection(Board &mp,int me)const{
 
     int k=min(K,(int)cands.size());
     auto byOwn=[](const Cand &a,const Cand &b){
-        if(a.own!=b.own) return a.own>b.own;
-        if(a.r!=b.r) return a.r<b.r;
+        if(a.own!=b.own)
+            return a.own>b.own;
+        if(a.r!=b.r)
+            return a.r<b.r;
         return a.c<b.c;
     };
     auto byDef=[](const Cand &a,const Cand &b){
-        if(a.def!=b.def) return a.def>b.def;
-        if(a.r!=b.r) return a.r<b.r;
+        if(a.def!=b.def)
+            return a.def>b.def;
+        if(a.r!=b.r)
+            return a.r<b.r;
         return a.c<b.c;
     };
 
@@ -88,13 +96,15 @@ vector<tuple<int,int,Score_type>> AI_search::collection(Board &mp,int me)const{
         }
     }
     sort(picked.begin(),picked.end(),[](const Cand &a,const Cand &b){
-        if(a.r!=b.r) return a.r<b.r;
-        if(a.c!=b.c) return a.c<b.c;
+        if(a.r!=b.r)
+            return a.r<b.r;
+        if(a.c!=b.c)
+            return a.c<b.c;
         return a.inDef>b.inDef;
     });
-    picked.erase(unique(picked.begin(),picked.end(),[](const Cand &a,const Cand &b){
-        return a.r==b.r&&a.c==b.c;
-    }),picked.end());
+    picked.erase(
+        unique(picked.begin(),picked.end(),[](const Cand &a,const Cand &b){return a.r==b.r&&a.c==b.c;}),
+        picked.end());
 
     // 第二阶段：精算。自己的局部分 + 对方若下这里的局部分，取最大值作为重要性
     vector<tuple<int,int,Score_type>> st;
@@ -112,8 +122,10 @@ vector<tuple<int,int,Score_type>> AI_search::collection(Board &mp,int me)const{
         st.emplace_back(p.r,p.c,s);
     }
     static const auto cmp=[](const tuple<int,int,Score_type> &a,const tuple<int,int,Score_type> &b){
-        if(get<2>(a)!=get<2>(b)) return get<2>(a)>get<2>(b);
-        if(get<0>(a)!=get<0>(b)) return get<0>(a)<get<0>(b);
+        if(get<2>(a)!=get<2>(b))
+            return get<2>(a)>get<2>(b);
+        if(get<0>(a)!=get<0>(b))
+            return get<0>(a)<get<0>(b);
         return get<1>(a)<get<1>(b);
     };
     int m=min(K,(int)st.size());
@@ -123,7 +135,8 @@ vector<tuple<int,int,Score_type>> AI_search::collection(Board &mp,int me)const{
     return st;
 }
 
-Score_type AI_search::alpha_beta(Board &mp,unsigned long long Hash,Score_type alpha,Score_type beta,int dep,int max_depth,bool is_max)const{
+Score_type AI_search::alpha_beta(
+    Board &mp,unsigned long long Hash,Score_type alpha,Score_type beta,int dep,int max_depth,bool is_max)const{
     if(chrono::steady_clock::now()>ab_deadline){
         ab_timeout=true;
         return alpha;
@@ -133,17 +146,24 @@ Score_type AI_search::alpha_beta(Board &mp,unsigned long long Hash,Score_type al
     if(const TTEntry *pe=zobristhash2.find_ptr(Hash)){
         TTEntry e=*pe;
         if(e.depth>=rem){
-            if(e.flag==TT_EXACT) return e.score;
-            if(e.flag==TT_LOWER) alpha=max(alpha,e.score);
-            else beta=min(beta,e.score);
-            if(alpha>=beta) return e.score;
+            if(e.flag==TT_EXACT)
+                return e.score;
+            if(e.flag==TT_LOWER)
+                alpha=max(alpha,e.score);
+            else
+                beta=min(beta,e.score);
+            if(alpha>=beta)
+                return e.score;
         }
-        br=e.r;bc=e.c;
+        br=e.r;
+        bc=e.c;
     }
-    if(dep==max_depth) return get_score(mp);
+    if(dep==max_depth)
+        return get_score(mp,is_max?color:3-color);
     int me=is_max?color:3-color;
     vector<tuple<int,int,Score_type>> st;
-    if(const auto *pc=zobristhash1.find_ptr(Hash)) st=*pc;
+    if(const auto *pc=zobristhash1.find_ptr(Hash))
+        st=*pc;
     else{
         st=collection(mp,me);
         zobristhash1.Insert(Hash,st);
@@ -158,7 +178,7 @@ Score_type AI_search::alpha_beta(Board &mp,unsigned long long Hash,Score_type al
     Score_type v;
     if(is_max){
         bool first=true;
-        for(auto [i,j,ignore]:st){
+        for(auto[i,j,ignore]:st){
             mp[i][j]=me;
             if(mp.check_win(i,j,me)){
                 mp[i][j]=Chess_status::Empty;
@@ -175,10 +195,12 @@ Score_type AI_search::alpha_beta(Board &mp,unsigned long long Hash,Score_type al
                     val=alpha_beta(mp,h,alpha,beta,dep+1,max_depth,0);
             }
             mp[i][j]=Chess_status::Empty;
-            if(ab_timeout) return alpha;
+            if(ab_timeout)
+                return alpha;
             if(val>alpha){
                 alpha=val;
-                br=i;bc=j;
+                br=i;
+                bc=j;
             }
             if(alpha>=beta){
                 v=alpha;
@@ -192,7 +214,7 @@ Score_type AI_search::alpha_beta(Board &mp,unsigned long long Hash,Score_type al
         return v;
     }else{
         bool first=true;
-        for(auto [i,j,ignore]:st){
+        for(auto[i,j,ignore]:st){
             mp[i][j]=me;
             if(mp.check_win(i,j,me)){
                 mp[i][j]=Chess_status::Empty;
@@ -209,10 +231,12 @@ Score_type AI_search::alpha_beta(Board &mp,unsigned long long Hash,Score_type al
                     val=alpha_beta(mp,h,alpha,beta,dep+1,max_depth,1);
             }
             mp[i][j]=Chess_status::Empty;
-            if(ab_timeout) return beta;
+            if(ab_timeout)
+                return beta;
             if(val<beta){
                 beta=val;
-                br=i;bc=j;
+                br=i;
+                bc=j;
             }
             if(alpha>=beta){
                 v=beta;
@@ -243,21 +267,26 @@ Action AI_search::a_b_search(Board &mp,vector<tuple<int,int,Score_type>> &st,int
             mp[i][j]=color;
             if(mp.check_win(i,j,color)){
                 mp[i][j]=Chess_status::Empty;
-                return {ACT_MOVE,i,j};
+                return{ACT_MOVE,i,j};
             }
             s=alpha_beta(mp,zobristhash1.Add(Hash,i,j,color),max_score,INF,0,max_dep,0);
             mp[i][j]=Chess_status::Empty;
-            if(ab_timeout) break;
+            if(ab_timeout)
+                break;
             if(s>max_score){
                 max_score=s;
-                bx=i;by=j;
+                bx=i;
+                by=j;
             }
         }
-        if(ab_timeout) break;
-        x=bx;y=by;
+        if(ab_timeout)
+            break;
+        x=bx;
+        y=by;
         sort(st.begin(),st.end(),cmp);
     }
-    if(x==-1) return Rand_step(mp);
+    if(x==-1)
+        return Rand_step(mp);
     return{ACT_MOVE,x,y};
 }
 Action AI_search::a_b_search(const Board &board)const{
@@ -267,7 +296,8 @@ Action AI_search::a_b_search(const Board &board)const{
 }
 Action AI_search::computeMove(Board mp)const{
     int cnt=mp.count();
-    if(cnt==0) return {ACT_MOVE,row/2,col/2};
+    if(cnt==0)
+        return{ACT_MOVE,row/2,col/2};
     else if(cnt==1){
         vector<Action> st;
         for(int dr=-1;dr<=1;++dr)
@@ -276,13 +306,16 @@ Action AI_search::computeMove(Board mp)const{
                 if(mp.in(r,c)&&mp[r][c]==Chess_status::Empty)
                     st.push_back({ACT_MOVE,r,c});
             }
-        if(st.empty()||rand_float(0.2)) return Rand_step(mp);
-        else return st[randInt(0,st.size()-1)];
+        if(st.empty()||rand_float(0.2))
+            return Rand_step(mp);
+        else
+            return st[randInt(0,st.size()-1)];
     }else{
-        cerr<<"start suansha"<<endl;
+        DEBUG_LOG("start suansha"<<endl);
         auto res=suansha(mp);
-        if(res.type!=ACT_JUMP) return res;
-        cerr<<"not find suansha"<<endl;
+        if(res.type!=ACT_JUMP)
+            return res;
+        DEBUG_LOG("not find suansha"<<endl);
         return a_b_search(mp);
     }
 }
