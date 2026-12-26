@@ -4,11 +4,11 @@
 static PlayerRegistrar<AI_MCTS,AI_MCTSConfig> reg_ai_MCTS;
 
 bool check(const Board &mp,int x,int y){
-    if(mp[x][y]!=Chess_status::Empty)
+    if(mp.at(x,y)!=Chess_status::Empty)
         return 0;
     for(int k=-2;k<=2;++k)
         for(int l=-2;l<=2;++l)
-            if(mp.in(x+k,y+l)&&mp[x+k][y+l]!=Chess_status::Empty)
+            if(mp.in(x+k,y+l)&&mp.at(x+k,y+l)!=Chess_status::Empty)
                 return 1;
     return 0;
 }
@@ -60,11 +60,11 @@ int existingWinner(const Board &mp){
 pair<int,int> findWinningMove(Board &mp,int who,int R,int C){
     for(int r=0;r<R;++r)
         for(int c=0;c<C;++c){
-            if(mp[r][c]!=Chess_status::Empty||!check(mp,r,c))
+            if(mp.at(r,c)!=Chess_status::Empty||!check(mp,r,c))
                 continue;
-            mp[r][c]=who;
+            mp.place(r,c,who);
             bool win=mp.check_win(r,c,who);
-            mp[r][c]=Chess_status::Empty;
+            mp.unplace(r,c);
             if(win)
                 return{r,c};
         }
@@ -131,11 +131,11 @@ int AI_MCTS::Simulation(Board &mp,int color,int max_dep)const{
         auto[x,y]=can[idx];
         can[idx]=can.back();
         can.pop_back();
-        mp[x][y]=side;
+        mp.place(x,y,side);
         for(int dr=-2;dr<=2;++dr)
             for(int dc=-2;dc<=2;++dc){
                 int nr=x+dr,nc=y+dc;
-                if(mp.in(nr,nc)&&mp[nr][nc]==Chess_status::Empty&&!inCan[nr*C+nc]){
+                if(mp.in(nr,nc)&&mp.at(nr,nc)==Chess_status::Empty&&!inCan[nr*C+nc]){
                     inCan[nr*C+nc]=1;
                     can.emplace_back(nr,nc);
                 }
@@ -166,9 +166,9 @@ pair<int,int> AI_MCTS::MCTS(Board &mp)const{
         int mr=row/2,mc=col/2;
         for(int i=0;i<(int)root->son.size();++i){
             int r=root->son[i]->r,c=root->son[i]->c;
-            mp[r][c]=color;
+            mp.place(r,c,color);
             Score_type s=get_score(mp,3-color);
-            mp[r][c]=Chess_status::Empty;
+            mp.unplace(r,c);
             cands.push_back({s,i,r,c});
         }
         auto cmp=[mr,mc](const RootCand &a,const RootCand &b){
@@ -204,7 +204,7 @@ pair<int,int> AI_MCTS::MCTS(Board &mp)const{
         vector<Node *> path{rt};
         while(rt->isexpand&&!rt->son.empty()){
             rt=rt->get_son();
-            tmp[rt->r][rt->c]=cr;
+            tmp.place(rt->r,rt->c,cr);
             cr=3-cr;
             path.emplace_back(rt);
         }
@@ -224,7 +224,7 @@ pair<int,int> AI_MCTS::MCTS(Board &mp)const{
     auto res=max_element(root->son.begin(),root->son.end(),[](const unique_ptr<Node> &a,const unique_ptr<Node> &b){
         return a->vis<b->vis;
     })->get();
-    return{res->r,res->c};
+    return {res->r,res->c};
 }
 Action AI_MCTS::computeMove(Board mp)const{
     auto res=suansha(mp);
@@ -251,9 +251,9 @@ Action AI_MCTS::computeMove(Board mp)const{
         int bx=oppLive[0].first,by=oppLive[0].second;
         Score_type best=-1e300;
         for(auto[r,c]:oppLive){
-            mp[r][c]=color;
+            mp.place(r,c,color);
             Score_type v=get_score(mp,3-color);
-            mp[r][c]=Chess_status::Empty;
+            mp.unplace(r,c);
             if(v>best){
                 best=v;
                 bx=r;
@@ -263,11 +263,11 @@ Action AI_MCTS::computeMove(Board mp)const{
         return{ACT_MOVE,bx,by};
     }
     auto[r,c]=MCTS(mp);
-    if(mp.in(r,c)&&mp[r][c]==Chess_status::Empty)
+    if(mp.in(r,c)&&mp.at(r,c)==Chess_status::Empty)
         return{ACT_MOVE,r,c};
     for(int i=0;i<R;++i)
         for(int j=0;j<C;++j)
-            if(mp[i][j]==Chess_status::Empty)
+            if(mp.at(i,j)==Chess_status::Empty)
                 return{ACT_MOVE,i,j};
     return{ACT_JUMP,-1,-1};
 }

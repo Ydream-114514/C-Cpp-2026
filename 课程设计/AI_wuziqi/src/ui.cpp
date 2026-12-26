@@ -130,9 +130,9 @@ void DrawBoard(const Board &board,int lastr,int lastc){
     // 棋子
     for(int r=0;r<BOARD_SIZE;++r)
         for(int c=0;c<BOARD_SIZE;++c){
-            if(board[r][c]==Chess_status::Empty)
+            if(board.at(r,c)==Chess_status::Empty)
                 continue;
-            DrawStone(BoardToScreen(r,c),CELL_SIZE*0.44f,board[r][c]==Chess_status::Black);
+            DrawStone(BoardToScreen(r,c),CELL_SIZE*0.44f,board.at(r,c)==Chess_status::Black);
         }
     // 最后一步：红色圆环
     if(lastr>=0&&lastc>=0)

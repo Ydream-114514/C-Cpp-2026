@@ -19,7 +19,7 @@ class AI_basic:public Qishou,public enable_shared_from_this<AI_basic>{
 public:
     AI_basic(AI_basicConfig *x)
         :Qishou(x),pace(x->pace),vcfDepth_(x->vcfDepth_),vctDepth_(x->vctDepth_),
-          vctTimeLimitMs_(x->vctTimeLimitMs),zobristhash(x->row,x->col){}
+          vctTimeLimitMs_(x->vctTimeLimitMs){}
     Action turn(const Board &)const override;
     bool isThinking()const override{return thinking_;}
     bool isplayer()const override{return 0;}
@@ -30,7 +30,7 @@ private:
     int vcfDepth_,vctDepth_;
     int vctTimeLimitMs_; // VCT 搜索时间上限（毫秒）
     mutable chrono::steady_clock::time_point vct_deadline;
-    mutable ZobristHash<pair<int,int>> zobristhash;
+    mutable unordered_map<unsigned long long,pair<int,int>> zobristhash;
 
     bool completeFive(const Board &,int,int,int)const;
     bool check_model(const Board &,int,int,int,int,const vector<int> &,int,bool)const;

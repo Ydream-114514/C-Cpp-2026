@@ -1,5 +1,6 @@
 #pragma once
 #include "common.h"
+#include "board.h"
 
 // 胜率模型：输入棋盘和当前落子方，输出当前落子方的胜率（0~1）。
 // 结构：输入层 (棋盘格数+1) -> ReLU 隐藏层 -> sigmoid 输出

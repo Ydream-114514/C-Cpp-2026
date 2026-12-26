@@ -26,11 +26,10 @@ class AI_search:public AI_basic{
     int K,depth;
 public:
     AI_search(AI_searchConfig *x)
-        :AI_basic(x),K(x->K),depth(x->depth),zobristhash1(x->row,x->col),zobristhash2(x->row,x->col){}
+        :AI_basic(x),K(x->K),depth(x->depth){}
 private:
-    mutable ZobristHash<vector<tuple<int,int,Score_type>>> zobristhash1;
-    mutable ZobristHash<TTEntry> zobristhash2;
-    mutable Board ab_scratch{9,9};
+    mutable unordered_map<unsigned long long,vector<tuple<int,int,Score_type>>> zobristhash1;
+    mutable unordered_map<unsigned long long,TTEntry> zobristhash2;
     mutable chrono::steady_clock::time_point ab_deadline;
     mutable bool ab_timeout=false;
     Score_type local_score(const Board &,int,int,int)const;

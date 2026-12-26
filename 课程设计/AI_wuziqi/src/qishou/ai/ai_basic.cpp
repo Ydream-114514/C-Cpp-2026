@@ -24,7 +24,7 @@ const Score_type kWeightThree=1e3;
 const Score_type kWeightTwo=10;
 const Score_type kWeightOne=1;
 // 对方位置分的权重：1 表示对称估值；想让 AI 更激进可调小。
-const Score_type kOppWeight=1.0;
+const Score_type kOppWeight=0.8;
 // 估值直接判定的“已确定胜负”不用 Win_score 本体，
 // 以便搜索中真正的五连（Win_score-dep）始终优先于估值判定的必胜。
 const Score_type kEvalWin=Win_score/2;
@@ -48,7 +48,7 @@ ShapeCount countShapes(const Board &mp,int color){
         if(len<5)
             return;
         for(int i=0;i<len;++i){
-            int v=mp[r+i*dr][c+i*dc];
+            int v=mp.at(r+i*dr,c+i*dc);
             line[i]=(v==Chess_status::Empty)?0:(v==color?1:2);
         }
         // ---- 5 格窗口：滑动统计己方子数与阻挡数 ----
@@ -128,14 +128,13 @@ Action AI_basic::turn(const Board &board)const{
         thinking_=1;
         auto self=shared_from_this();
         future_=async(launch::async,[self,board](){return self->computeMove(board);});
-        return{ACT_JUMP,-1,-1};
-    }
-    if(future_.wait_for(0ms)==future_status::ready){
+        DEBUG_LOG("AI starts thinking...");
+        return {ACT_JUMP,-1,-1};
+    }else if(future_.wait_for(0ms)==future_status::ready){
         auto result=future_.get();
         thinking_=0;
         return result;
-    }
-    return{ACT_JUMP,-1,-1};
+    }else return {ACT_JUMP,-1,-1};
 }
 
 Score_type AI_basic::calc(const Board &mp,int color)const{
@@ -168,7 +167,7 @@ vector<pair<int,int>> AI_basic::open_four_points(const Board &mp,int who)const{
     vector<pair<int,int>> pts;
     auto[R,C]=mp.get_size();
     auto add=[&](int r,int c){
-        if(!mp.in(r,c)||mp[r][c]!=Chess_status::Empty)
+        if(!mp.in(r,c)||mp.at(r,c)!=Chess_status::Empty)
             return;
         for(auto &p:pts)
             if(p.first==r&&p.second==c)
@@ -182,13 +181,13 @@ vector<pair<int,int>> AI_basic::open_four_points(const Board &mp,int who)const{
                 if(!mp.in(er,ec))
                     continue;
                 // 6 格窗口两端必须为空
-                if(mp[r][c]!=Chess_status::Empty||mp[er][ec]!=Chess_status::Empty)
+                if(mp.at(r,c)!=Chess_status::Empty||mp.at(er,ec)!=Chess_status::Empty)
                     continue;
                 int own=0,empty=0,mr=-1,mc=-1;
                 bool blocked=false;
                 for(int k=1;k<=4;++k){
                     int nr=r+k*dr,nc=c+k*dc;
-                    int v=mp[nr][nc];
+                    int v=mp.at(nr,nc);
                     if(v==who)
                         ++own;
                     else if(v==Chess_status::Empty){
@@ -208,11 +207,11 @@ vector<pair<int,int>> AI_basic::open_four_points(const Board &mp,int who)const{
 }
 
 bool AI_basic::check(const Board &mp,int x,int y)const{
-    if(mp[x][y]!=Chess_status::Empty)
+    if(mp.at(x,y)!=Chess_status::Empty)
         return 0;
     for(int k=-pace;k<=pace;++k)
         for(int l=-pace;l<=pace;++l)
-            if(mp.in(x+k,y+l)&&mp[x+k][y+l]!=Chess_status::Empty)
+            if(mp.in(x+k,y+l)&&mp.at(x+k,y+l)!=Chess_status::Empty)
                 return 1;
     return 0;
 }
@@ -228,12 +227,12 @@ bool AI_basic::check_model(
     if(mp.in(r,c)&&mp.in(r+(len-1)*dr,c+(len-1)*dc)){
         if(rev){
             for(int i=0;i<len;++i)
-                if(mp[r+i*dr][c+i*dc]!=_model[len-i-1]*color)
+                if(mp.at(r+i*dr,c+i*dc)!=_model[len-i-1]*color)
                     return 0;
             return 1;
         }else{
             for(int i=0;i<len;++i)
-                if(mp[r+i*dr][c+i*dc]!=_model[i]*color)
+                if(mp.at(r+i*dr,c+i*dc)!=_model[i]*color)
                     return 0;
             return 1;
         }
@@ -252,13 +251,13 @@ bool AI_basic::completeFive(const Board &mp,int r,int c,int color)const{
         int cnt=1;
         for(int s=1;s<5;++s){
             int nr=r+dr*s,nc=c+dc*s;
-            if(!mp.in(nr,nc)||mp[nr][nc]!=color)
+            if(!mp.in(nr,nc)||mp.at(nr,nc)!=color)
                 break;
             ++cnt;
         }
         for(int s=1;s<5;++s){
             int nr=r-dr*s,nc=c-dc*s;
-            if(!mp.in(nr,nc)||mp[nr][nc]!=color)
+            if(!mp.in(nr,nc)||mp.at(nr,nc)!=color)
                 break;
             ++cnt;
         }
@@ -270,7 +269,7 @@ bool AI_basic::completeFive(const Board &mp,int r,int c,int color)const{
 Action AI_basic::check_Four(const Board &mp,int color)const{
     for(int r=0;r<row;++r)
         for(int c=0;c<col;++c)
-            if(mp[r][c]==Chess_status::Empty&&check(mp,r,c)&&completeFive(mp,r,c,color))
+            if(mp.at(r,c)==Chess_status::Empty&&check(mp,r,c)&&completeFive(mp,r,c,color))
                 return{ACT_MOVE,r,c};
     return{ACT_JUMP,-1,-1};
 }
@@ -319,15 +318,17 @@ Action AI_basic::vcf(Board &mp,int dep,int color)const{
                             for(auto &d2:pos1){
                                 int mr=r+dr*d1,mc=c+dc*d1;
                                 int yr=r+dr*d2,yc=c+dc*d2;
-                                mp[mr][mc]=color;
-                                mp[yr][yc]=3-color;
+                                mp.place(mr,mc,color);
+                                mp.place(yr,yc,3-color);
                                 res=check_Four(mp,3-color);
                                 if(res.type!=ACT_JUMP){
-                                    mp[mr][mc]=mp[yr][yc]=Chess_status::Empty;
+                                    mp.unplace(mr,mc);
+                                    mp.unplace(yr,yc);
                                     continue;
                                 }
                                 res=vcf(mp,dep-1,color);
-                                mp[mr][mc]=mp[yr][yc]=Chess_status::Empty;
+                                mp.unplace(mr,mc);
+                                mp.unplace(yr,yc);
                                 if(res.type!=ACT_JUMP)
                                     return{ACT_MOVE,mr,mc};
                             }
@@ -335,13 +336,15 @@ Action AI_basic::vcf(Board &mp,int dep,int color)const{
 }
 
 Action AI_basic::vct(Board &mp,int dep,int color,unsigned long long Hash)const{
-    vct_deadline=chrono::steady_clock::now()+chrono::milliseconds(vctTimeLimitMs_);
+    auto st=chrono::steady_clock::now();
+    vct_deadline=st+chrono::milliseconds(vctTimeLimitMs_);
+    Action res={ACT_JUMP,-1,-1};
     for(int i=1;i<=dep;++i){
-        auto res=vct_impl(mp,i,color,Hash);
-        if(res.type!=ACT_JUMP)
-            return res;
-        if(chrono::steady_clock::now()>vct_deadline)
-            return{ACT_JUMP,-1,-1};
+        res=vct_impl(mp,i,color,Hash);
+        auto ed=chrono::steady_clock::now();
+        DEBUG_LOG("dep=%d,time=%lldms",i,std::chrono::duration_cast<std::chrono::milliseconds>(ed-st).count());
+        if(ed>vct_deadline)
+            break;
     }
     return{ACT_JUMP,-1,-1};
 }
@@ -350,18 +353,18 @@ Action AI_basic::vct_impl(Board &mp,int dep,int color,unsigned long long Hash)co
     if(chrono::steady_clock::now()>vct_deadline)
         return{ACT_JUMP,-1,-1};
 
-    if(const auto *cached=zobristhash.find_ptr(Hash)){
-        auto[r,c]=*cached;
-        if(mp.in(r,c)&&mp[r][c]==Chess_status::Empty)
+    if(const auto cached=zobristhash.find(Hash);cached!=zobristhash.end()){
+        auto[r,c]=cached->second;
+        if(mp.in(r,c)&&mp.at(r,c)==Chess_status::Empty)
             return{ACT_MOVE,r,c};
-        zobristhash.Erase(Hash);
+        zobristhash.erase(cached);
     }
 
     vector<pair<int,int>> cand;
     cand.reserve(row*col);
     for(int r=0;r<row;++r)
         for(int c=0;c<col;++c)
-            if(mp[r][c]==Chess_status::Empty&&check(mp,r,c))
+            if(mp.at(r,c)==Chess_status::Empty&&check(mp,r,c))
                 cand.emplace_back(r,c);
 
     // 返回 who 当前所有能直接成五的点（落子即五连）
@@ -369,7 +372,7 @@ Action AI_basic::vct_impl(Board &mp,int dep,int color,unsigned long long Hash)co
         vector<pair<int,int>> pts;
         for(int r=0;r<row;++r)
             for(int c=0;c<col;++c)
-                if(mp[r][c]==Chess_status::Empty&&check(mp,r,c)&&completeFive(mp,r,c,who))
+                if(mp.at(r,c)==Chess_status::Empty&&check(mp,r,c)&&completeFive(mp,r,c,who))
                     pts.emplace_back(r,c);
         return pts;
     };
@@ -378,7 +381,7 @@ Action AI_basic::vct_impl(Board &mp,int dep,int color,unsigned long long Hash)co
     auto three_blocks=[&](int pr,int pc,int who){
         vector<pair<int,int>> blocks;
         auto add=[&](int r,int c){
-            if(!mp.in(r,c)||mp[r][c]!=Chess_status::Empty)
+            if(!mp.in(r,c)||mp.at(r,c)!=Chess_status::Empty)
                 return;
             for(auto &p:blocks)
                 if(p.first==r&&p.second==c)
@@ -406,27 +409,27 @@ Action AI_basic::vct_impl(Board &mp,int dep,int color,unsigned long long Hash)co
         return blocks;
     };
 
-    // 前提：mp[pr][pc]==color，且这一手形成活三（不构成冲四）。
+    // 前提：mp.at(pr,pc)==color，且这一手形成活三（不构成冲四）。
     // 对手的应手有两种：拦截该活三，或选择自己冲四。
     // 所有应手之后己方仍能赢，这一手冲三才算成立。
-    auto three_wins=[&](int pr,int pc)->bool{
+    auto three_wins=[&](int pr,int pc)->bool {
         auto blocks=three_blocks(pr,pc,color);
         if(blocks.empty())
             return false;
-        unsigned long long baseHash=zobristhash.Add(Hash,pr,pc,color);
+        unsigned long long baseHash=Add(Hash,pr,pc,color);
 
         // 对手拦截
         for(auto &[br,bc]:blocks){
-            mp[br][bc]=3-color;
-            auto res=vct_impl(mp,dep-1,color,zobristhash.Add(baseHash,br,bc,3-color));
-            mp[br][bc]=Chess_status::Empty;
+            mp.place(br,bc,3-color);
+            auto res=vct_impl(mp,dep-1,color,Add(baseHash,br,bc,3-color));
+            mp.unplace(br,bc);
             if(res.type==ACT_JUMP)
                 return false;
         }
 
         // 对手选择冲四
         for(auto &[qr,qc]:cand){
-            if(mp[qr][qc]!=Chess_status::Empty)
+            if(mp.at(qr,qc)!=Chess_status::Empty)
                 continue;
             bool is_block=false;
             for(auto &[br,bc]:blocks)
@@ -436,15 +439,15 @@ Action AI_basic::vct_impl(Board &mp,int dep,int color,unsigned long long Hash)co
                 }
             if(is_block)
                 continue;
-            mp[qr][qc]=3-color;
+            mp.place(qr,qc,3-color);
             auto counter=check_Four_at(mp,qr,qc,3-color);
             if(counter.type!=ACT_JUMP){
-                auto res=vct_impl(mp,dep-1,color,zobristhash.Add(baseHash,qr,qc,3-color));
-                mp[qr][qc]=Chess_status::Empty;
+                auto res=vct_impl(mp,dep-1,color,Add(baseHash,qr,qc,3-color));
+                mp.unplace(qr,qc);
                 if(res.type==ACT_JUMP)
                     return false;
             }else{
-                mp[qr][qc]=Chess_status::Empty;
+                mp.unplace(qr,qc);
             }
         }
         return true;
@@ -455,7 +458,7 @@ Action AI_basic::vct_impl(Board &mp,int dep,int color,unsigned long long Hash)co
         auto my_five=five_points(color);
         if(!my_five.empty()){
             auto[r,c]=my_five[0];
-            zobristhash.Insert(Hash,{r,c});
+            zobristhash[Hash]={r,c};
             return{ACT_MOVE,r,c};
         }
     }
@@ -469,25 +472,25 @@ Action AI_basic::vct_impl(Board &mp,int dep,int color,unsigned long long Hash)co
         return{ACT_JUMP,-1,-1};
     if(opp_five.size()==1){
         int br=opp_five[0].first,bc=opp_five[0].second;
-        mp[br][bc]=color;
+        mp.place(br,bc,color);
         bool win=false;
         auto four=check_Four_at(mp,br,bc,color);
         if(four.type!=ACT_JUMP){
             // 拦截的同时形成冲四：对手必须再挡
             auto[ignore,mr,mc]=four;
-            mp[mr][mc]=3-color;
+            mp.place(mr,mc,3-color);
             auto res=
-                vct_impl(mp,dep-1,color,zobristhash.Add(zobristhash.Add(Hash,br,bc,color),mr,mc,3-color));
-            mp[mr][mc]=Chess_status::Empty;
+                vct_impl(mp,dep-1,color,Add(Add(Hash,br,bc,color),mr,mc,3-color));
+            mp.unplace(mr,mc);
             if(res.type!=ACT_JUMP)
                 win=true;
         }else{
             // 拦截的同时形成活三：对手可以拦截或反冲四
             win=three_wins(br,bc);
         }
-        mp[br][bc]=Chess_status::Empty;
+        mp.unplace(br,bc);
         if(win){
-            zobristhash.Insert(Hash,{br,bc});
+            zobristhash[Hash]={br,bc};
             return{ACT_MOVE,br,bc};
         }
         return{ACT_JUMP,-1,-1};
@@ -495,66 +498,66 @@ Action AI_basic::vct_impl(Board &mp,int dep,int color,unsigned long long Hash)co
 
     // 1. 先尝试冲四：落子形成冲四后，对手必须挡，然后递归
     for(auto &[r,c]:cand){
-        if(mp[r][c]!=Chess_status::Empty)
+        if(mp.at(r,c)!=Chess_status::Empty)
             continue;
-        mp[r][c]=color;
+        mp.place(r,c,color);
         auto four=check_Four_at(mp,r,c,color);
         if(four.type!=ACT_JUMP){
             auto[ignore,mr,mc]=four;
-            mp[mr][mc]=3-color;
+            mp.place(mr,mc,3-color);
             auto res=
-                vct_impl(mp,dep-1,color,zobristhash.Add(zobristhash.Add(Hash,r,c,color),mr,mc,3-color));
-            mp[mr][mc]=Chess_status::Empty;
+                vct_impl(mp,dep-1,color,Add(Add(Hash,r,c,color),mr,mc,3-color));
+            mp.unplace(mr,mc);
             if(res.type!=ACT_JUMP){
-                mp[r][c]=Chess_status::Empty;
-                zobristhash.Insert(Hash,{r,c});
+                mp.unplace(r,c);
+                zobristhash[Hash]={r,c};
                 return{ACT_MOVE,r,c};
             }
         }
-        mp[r][c]=Chess_status::Empty;
+        mp.unplace(r,c);
     }
 
     // 2. 再尝试冲三：对手可以拦截，也可以选择自己冲四，全部应手后递归验证
     for(auto &[r,c]:cand){
-        if(mp[r][c]!=Chess_status::Empty)
+        if(mp.at(r,c)!=Chess_status::Empty)
             continue;
-        mp[r][c]=color;
+        mp.place(r,c,color);
         // 同时形成冲四的走法已在上面的冲四循环中验证过，这里跳过：
         // 否则会漏掉“对手先挡冲四”这一应手而误判。
         bool win=check_Four_at(mp,r,c,color).type==ACT_JUMP&&three_wins(r,c);
-        mp[r][c]=Chess_status::Empty;
+        mp.unplace(r,c);
         if(win){
-            zobristhash.Insert(Hash,{r,c});
+            zobristhash[Hash]={r,c};
             return{ACT_MOVE,r,c};
         }
     }
     return{ACT_JUMP,-1,-1};
 }
 Action AI_basic::suansha(Board &mp)const{
-    DEBUG_LOG("start my check_Four"<<endl);
+    DEBUG_LOG("%s","start my check_Four");
     auto res=check_Four(mp,color);
     if(res.type!=ACT_JUMP)
         return res;
-    DEBUG_LOG("not find my check_Four"<<endl);
+    DEBUG_LOG("%s","not find my check_Four");
 
-    DEBUG_LOG("start duishou check_Four"<<endl);
+    DEBUG_LOG("%s","start duishou check_Four");
     res=check_Four(mp,3-color);
     if(res.type!=ACT_JUMP)
         return res;
-    DEBUG_LOG("not find duishou check_Four"<<endl);
+    DEBUG_LOG("%s","not find duishou check_Four");
 
-    DEBUG_LOG("start my vct"<<endl);
-    res=vct(mp,vctDepth_,color,zobristhash.computeHash(mp));
+    DEBUG_LOG("%s","start my vct");
+    res=vct(mp,vctDepth_,color,computeHash(mp));
     if(res.type!=ACT_JUMP)
         return res;
     zobristhash.clear();
-    DEBUG_LOG("not find my vct"<<endl);
+    DEBUG_LOG("%s","not find my vct");
 
-    DEBUG_LOG("start my vcf"<<endl);
+    DEBUG_LOG("%s","start my vcf");
     res=vcf(mp,vcfDepth_,color);
     if(res.type!=ACT_JUMP)
         return res;
-    DEBUG_LOG("not find my vcf"<<endl);
+    DEBUG_LOG("%s","not find my vcf");
 
     return{ACT_JUMP,-1,-1};
 }
@@ -564,7 +567,9 @@ Action AI_basic::Rand_step(const Board &board)const{
         for(int j=0;j<col;++j)
             if(check(board,i,j))
                 c.emplace_back(i,j);
-    auto[x,y]=c[randInt(0,c.size()-1)];
+    if(c.empty())
+        return{ACT_JUMP,-1,-1};
+    auto[x,y]=c[randInt(0,(int)c.size()-1)];
     return{ACT_MOVE,x,y};
 }
 Action AI_basic::computeMove(Board mp)const{
@@ -576,7 +581,7 @@ Action AI_basic::computeMove(Board mp)const{
         for(int dr=-1;dr<=1;++dr)
             for(int dc=-1;dc<=1;++dc){
                 int r=row/2+dr,c=col/2+dc;
-                if(mp.in(r,c)&&mp[r][c]==Chess_status::Empty)
+                if(mp.in(r,c)&&mp.at(r,c)==Chess_status::Empty)
                     st.push_back({ACT_MOVE,r,c});
             }
         if(st.empty()||rand_float(0.2))
@@ -584,11 +589,11 @@ Action AI_basic::computeMove(Board mp)const{
         else
             return st[randInt(0,st.size()-1)];
     }else{
-        DEBUG_LOG("start suansha"<<endl);
+        DEBUG_LOG("%s","start suansha");
         auto res=suansha(mp);
         if(res.type!=ACT_JUMP)
             return res;
-        DEBUG_LOG("not find suansha"<<endl);
+        DEBUG_LOG("%s","not find suansha");
         return Rand_step(mp);
     }
 }

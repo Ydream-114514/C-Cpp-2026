@@ -1,5 +1,6 @@
 #pragma once
 #include "ai_search.h"
+#include "board.h"
 #include "winrate_model.h"
 
 struct AI_MCTSConfig:AI_basicConfig{

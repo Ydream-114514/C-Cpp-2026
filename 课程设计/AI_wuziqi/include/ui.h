@@ -1,6 +1,7 @@
 #pragma once
 #include "common.h"
 #include "raylib.h"
+#include "board.h"
 
 namespace Theme{
 inline const Color BG_TOP={28,36,56,255};

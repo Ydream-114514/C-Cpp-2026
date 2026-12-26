@@ -17,13 +17,13 @@ float bce_loss(float y,float p){
 
 // 棋盘编码：黑=1、白=-1、空=0，最后一位表示当前落子方（黑=1、白=-1）。
 vector<float> encode(const Board &board,int color){
-    int row=board.size(),col=board[0].size();
+    auto [row,col]=board.get_size();
     vector<float> x(row*col+1,0.0f);
     for(int r=0;r<row;++r)
         for(int c=0;c<col;++c){
-            if(board[r][c]==Chess_status::Black)
+            if(board.at(r,c)==Chess_status::Black)
                 x[r*col+c]=1.0f;
-            else if(board[r][c]==Chess_status::White)
+            else if(board.at(r,c)==Chess_status::White)
                 x[r*col+c]=-1.0f;
         }
     x[row*col]=(color==Chess_status::Black)?1.0f:-1.0f;
@@ -71,13 +71,13 @@ bool load_data(const string &file,int row,int col,vector<Sample> &train_set,vect
         for(int i=0;i<n&&ok;++i){
             auto[r,c]=moves[i];
             int mover=color[i%2];
-            if(!board.in(r,c)||board[r][c]!=Chess_status::Empty){
+            if(!board.in(r,c)||board.at(r,c)!=Chess_status::Empty){
                 ok=false;
                 break;
             }
             float y=(winner==0)?0.5f:(winner==mover?1.0f:0.0f);
             samples.push_back({encode(board,mover),y});
-            board[r][c]=mover;
+            board.place(r,c,mover);
         }
         if(!ok)
             continue;
@@ -128,7 +128,7 @@ float WinrateModel::forward(const vector<float> &x,vector<float> &h)const{
 }
 
 float WinrateModel::predict(const Board &board,int color)const{
-    if((int)board.size()!=row||(int)board[0].size()!=col||
+    if(board.get_size()!=make_pair(row,col)||
         (color!=Chess_status::Black&&color!=Chess_status::White)){
         cerr<<"预测输入不匹配：棋盘大小或棋子颜色错误"<<endl;
         return 0.5f;

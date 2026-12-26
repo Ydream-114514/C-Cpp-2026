@@ -67,13 +67,14 @@ void Game::update(){
     if(a.type!=ACT_MOVE)
         return;
     // 落子合法性二次校验：越界或已有子（如异步过期结果）直接忽略
-    if(!board_.in(a.row,a.col)||board_[a.row][a.col]!=Chess_status::Empty)
+    if(!board_.in(a.row,a.col)||board_.at(a.row,a.col)!=Chess_status::Empty)
         return;
-    board_[a.row][a.col]=color_[turn_];
+    board_.place(a.row,a.col,color_[turn_]);
     ++moveCount_;
     lastr_=a.row;
     lastc_=a.col;
     history_.push_back({a.row,a.col,turn_});
+    DEBUG_LOG("%s placed at %d,%d",modeName(mode_[turn_]),a.row,a.col);
     if(board_.check_win(a.row,a.col,color_[turn_])){
         winner_=turn_;
         ++score_[turn_];
@@ -102,7 +103,7 @@ void Game::undo(){
     for(int i=0;i<n;++i){
         Move m=history_.back();
         history_.pop_back();
-        board_[m.r][m.c]=Chess_status::Empty;
+        board_.unplace(m.r,m.c);
         turn_=m.who;
         --moveCount_;
     }

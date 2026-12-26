@@ -93,7 +93,7 @@ public:
         // 人类回合的落子预览
         if(!game_.over()&&game_.isHuman(game_.turn())){
             auto[r,c]=ScreenToBoard(GetMousePosition());
-            if(game_.board().in(r,c)&&game_.board()[r][c]==Chess_status::Empty){
+            if(game_.board().in(r,c)&&game_.board().at(r,c)==Chess_status::Empty){
                 bool black=game_.color(game_.turn())==Chess_status::Black;
                 DrawCircleV(BoardToScreen(r,c),CELL_SIZE*0.44f,Fade(black?BLACK:WHITE,0.45f));
             }
@@ -150,6 +150,7 @@ void App::run(){
     SetTargetFPS(60);
     LoadUiFont();
     scene_=make_unique<MenuScene>();
+    DEBUG_LOG("%s","Success loading game");
     while(!WindowShouldClose()){
         Scene *nxt=scene_->update();
         if(nxt!=scene_.get())

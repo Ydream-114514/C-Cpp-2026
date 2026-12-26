@@ -1,5 +1,6 @@
 #pragma once
 #include "common.h"
+#include "board.h"
 
 struct QishouConfig{
     int row,col,color;
