@@ -11,6 +11,7 @@ public:
     pair<int,int> get_size()const{return make_pair(r,c);}
     int count()const{return steps;}
     void clear(){
+        steps=0;
         for(auto &it:*this)
             fill(it.begin(),it.end(),Chess_status::Empty);
     }

@@ -346,7 +346,7 @@ Action AI_basic::vct(Board &mp,int dep,int color,unsigned long long Hash)const{
         if(ed>vct_deadline)
             break;
     }
-    return{ACT_JUMP,-1,-1};
+    return res;
 }
 
 Action AI_basic::vct_impl(Board &mp,int dep,int color,unsigned long long Hash)const{
